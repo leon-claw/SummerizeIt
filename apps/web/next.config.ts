@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import type { NextConfig } from 'next';
 
 // 公网挂载在 https://web.jianghong.site/app/summarize/（nginx 前缀透传）。
@@ -5,8 +6,13 @@ import type { NextConfig } from 'next';
 // 内网或本地直连时留空，行为不变。
 const basePath = process.env.NEXT_BASE_PATH?.trim() || '';
 
+// monorepo 根（commands 都在 apps/web 下执行）；否则 Next 会误把 ~ 里的
+// package-lock.json 当 workspace 根，导致 build trace 生成错位置。
+const repoRoot = resolve(process.cwd(), '../..');
+
 const nextConfig: NextConfig = {
   basePath,
+  outputFileTracingRoot: repoRoot,
   serverExternalPackages: ['@steipete/summarize'],
   transpilePackages: ['@summarizeit/shared'],
 };
