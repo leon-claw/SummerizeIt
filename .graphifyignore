@@ -1,0 +1,6 @@
+design-reference/
+.agents/
+docs/
+node_modules/
+dist/
+data/

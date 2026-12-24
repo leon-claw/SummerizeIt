@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.next/
+next-env.d.ts
+data/
+.env
+.env.local
+.DS_Store
+.pnpm-store/
+*.log
+coverage/
+*.tsbuildinfo
+graphify-out/
+.codex/

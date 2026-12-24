@@ -1,0 +1,16 @@
+{
+  "name": "summarizeit",
+  "private": true,
+  "packageManager": "pnpm@10.16.1",
+  "scripts": {
+    "dev": "pnpm --filter @summarizeit/web dev",
+    "build": "pnpm --filter @summarizeit/shared build && pnpm --filter @summarizeit/web build",
+    "start": "pnpm --filter @summarizeit/web start",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.4"
+  }
+}
