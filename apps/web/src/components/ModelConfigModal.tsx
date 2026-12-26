@@ -1,9 +1,30 @@
 'use client';
 
-import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import type { LlmConfigInput, LlmConfigPublic, LlmPreset } from '@summarizeit/shared';
-import { testLlmConfig, testProxyConfig } from '../api/client';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Download,
+  Eye,
+  EyeOff,
+  Loader2,
+  X,
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import type {
+  AsrModelCatalogId,
+  JobSnapshot,
+  LlmConfigInput,
+  LlmConfigPublic,
+  LlmPreset,
+} from '@summarizeit/shared';
+import {
+  cancelJob,
+  downloadAsrModel,
+  fetchJob,
+  fetchLlmConfig,
+  testLlmConfig,
+  testProxyConfig,
+} from '../api/client';
 
 interface ModelConfigModalProps {
   open: boolean;
@@ -12,6 +33,7 @@ interface ModelConfigModalProps {
   onClose: () => void;
   onSave: (input: LlmConfigInput) => Promise<void>;
   onClear: () => Promise<void>;
+  onConfigUpdated?: (config: LlmConfigPublic) => void;
 }
 
 const PRESETS: Record<
@@ -51,6 +73,7 @@ export function ModelConfigModal({
   onClose,
   onSave,
   onClear,
+  onConfigUpdated,
 }: ModelConfigModalProps) {
   const [proxyUrl, setProxyUrl] = useState(config?.proxyUrl ?? '');
   const [proxyTestStatus, setProxyTestStatus] = useState<'idle' | 'testing' | 'ok' | 'fail'>('idle');
@@ -58,6 +81,13 @@ export function ModelConfigModal({
   const [asrModelPath, setAsrModelPath] = useState(
     config?.asrModelPath || config?.asrStatus?.modelPath || '',
   );
+  const [showDownloader, setShowDownloader] = useState(false);
+  const [selectedDownloadId, setSelectedDownloadId] =
+    useState<AsrModelCatalogId>('large-v3-turbo-q5_0');
+  const [useHfMirror, setUseHfMirror] = useState(false);
+  const [downloadJob, setDownloadJob] = useState<JobSnapshot | null>(null);
+  const [downloadError, setDownloadError] = useState('');
+  const downloadPollRef = useRef<number | null>(null);
 
   const [preset, setPreset] = useState<LlmPreset>(config?.preset ?? 'deepseek');
   const [baseUrl, setBaseUrl] = useState(config?.baseUrl ?? '');
@@ -75,6 +105,8 @@ export function ModelConfigModal({
     setProxyTestStatus('idle');
     setProxyTestMessage('');
     setAsrModelPath(config?.asrModelPath || config?.asrStatus?.modelPath || '');
+    setShowDownloader(!config?.asrStatus?.modelFound);
+    setDownloadError('');
     setPreset(config?.preset ?? 'deepseek');
     setBaseUrl(config?.baseUrl ?? '');
     setApiKey('');
@@ -83,6 +115,14 @@ export function ModelConfigModal({
     setTestStatus('idle');
     setTestMessage('');
   }, [open, config]);
+
+  useEffect(() => {
+    return () => {
+      if (downloadPollRef.current !== null) {
+        window.clearInterval(downloadPollRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -123,6 +163,72 @@ export function ModelConfigModal({
       setProxyTestStatus('fail');
       setProxyTestMessage(err instanceof Error ? err.message : '代理测试失败');
     }
+  };
+
+  const handleStartModelDownload = async () => {
+    setDownloadError('');
+    try {
+      const res = await downloadAsrModel(selectedDownloadId, useHfMirror);
+      if (res.alreadyInstalled) {
+        setAsrModelPath(res.modelPath);
+        onConfigUpdated?.(res.config);
+        setShowDownloader(false);
+        return;
+      }
+
+      setDownloadJob(res.job);
+      if (downloadPollRef.current !== null) {
+        window.clearInterval(downloadPollRef.current);
+      }
+      downloadPollRef.current = window.setInterval(() => {
+        void (async () => {
+          try {
+            const latest = await fetchJob(res.job.id);
+            setDownloadJob(latest);
+            if (latest.status === 'completed') {
+              if (downloadPollRef.current !== null) {
+                window.clearInterval(downloadPollRef.current);
+                downloadPollRef.current = null;
+              }
+              setDownloadJob(null);
+              const fresh = await fetchLlmConfig();
+              setAsrModelPath(fresh.asrModelPath || fresh.asrStatus?.modelPath || '');
+              onConfigUpdated?.(fresh);
+              setShowDownloader(false);
+            } else if (latest.status === 'failed' || latest.status === 'cancelled') {
+              if (downloadPollRef.current !== null) {
+                window.clearInterval(downloadPollRef.current);
+                downloadPollRef.current = null;
+              }
+              setDownloadJob(null);
+              if (latest.status === 'failed') {
+                setDownloadError(latest.error || '下载离线模型失败');
+              }
+            }
+          } catch (err) {
+            if (downloadPollRef.current !== null) {
+              window.clearInterval(downloadPollRef.current);
+              downloadPollRef.current = null;
+            }
+            setDownloadJob(null);
+            setDownloadError(err instanceof Error ? err.message : '查询下载进度失败');
+          }
+        })();
+      }, 650);
+    } catch (err) {
+      setDownloadError(err instanceof Error ? err.message : '发起模型下载失败');
+    }
+  };
+
+  const handleCancelModelDownload = async () => {
+    if (!downloadJob) return;
+    if (downloadPollRef.current !== null) {
+      window.clearInterval(downloadPollRef.current);
+      downloadPollRef.current = null;
+    }
+    const id = downloadJob.id;
+    setDownloadJob(null);
+    await cancelJob(id).catch(() => {});
   };
 
   const handleTestConnection = async () => {
@@ -298,24 +404,61 @@ export function ModelConfigModal({
             )}
           </div>
 
-          {/* Local ASR (whisper.cpp) Section */}
-          <div className="space-y-2 border-t border-[#E6E0D5] pt-4">
+          {/* Local ASR (whisper.cpp) & Environment Diagnostics Section */}
+          <div className="space-y-2.5 border-t border-[#E6E0D5] pt-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[12px] font-medium text-[#1F1D1A]">
                 本地语音识别 (whisper.cpp)
               </span>
-              {config?.asrStatus?.ready ? (
-                <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[#4F6B52]">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>已就绪</span>
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[#9F3A32]">
-                  <AlertCircle className="h-3.5 w-3.5" />
-                  <span>未就绪</span>
-                </span>
-              )}
+              <div className="flex items-center gap-2">
+                {config?.asrStatus?.ready ? (
+                  <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[#4F6B52]">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <span>已就绪</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[#9F3A32]">
+                    <AlertCircle className="h-3.5 w-3.5" />
+                    <span>未就绪</span>
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowDownloader((v) => !v)}
+                  className="inline-flex items-center gap-1 rounded border border-[#E6E0D5] bg-[#FAF8F4] px-2 py-0.5 text-[11px] font-medium text-[#645E55] transition-colors hover:border-[#D5CCB9] hover:text-[#1F1D1A]"
+                >
+                  <Download className="h-3 w-3" />
+                  <span>{showDownloader ? '收起' : '下载模型'}</span>
+                </button>
+              </div>
             </div>
+
+            {config?.asrStatus && (
+              <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
+                {[
+                  { label: 'ffmpeg', ok: config.asrStatus.ffmpegFound },
+                  { label: 'yt-dlp', ok: config.asrStatus.ytDlpFound },
+                  { label: 'whisper-cli', ok: config.asrStatus.binaryFound },
+                  { label: '离线模型', ok: config.asrStatus.modelFound },
+                ].map((dep) => (
+                  <span
+                    key={dep.label}
+                    className={`inline-flex items-center gap-1 rounded px-2 py-0.5 ${
+                      dep.ok
+                        ? 'bg-[#EEF3EC] text-[#4F6B52]'
+                        : 'bg-[#FBF0EE] text-[#9F3A32]'
+                    }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        dep.ok ? 'bg-[#5F7A61]' : 'bg-[#9F3A32]'
+                      }`}
+                    />
+                    <span className="font-tabular">{dep.label}</span>
+                  </span>
+                ))}
+              </div>
+            )}
 
             {config?.asrStatus?.availableModels &&
             config.asrStatus.availableModels.length > 0 ? (
@@ -332,10 +475,91 @@ export function ModelConfigModal({
                 ))}
               </select>
             ) : (
-              <div className="rounded-md border border-[#E5C6C2] bg-[#FBF0EE] px-3 py-2 text-[12px] leading-relaxed text-[#9F3A32]">
-                {!config?.asrStatus?.binaryFound
-                  ? '未检测到 whisper-cli 程序'
-                  : '未在 ~/.summarize/cache/whisper-cpp/models/ 检测到 .bin 模型文件'}
+              !config?.asrStatus?.binaryFound && (
+                <div className="rounded-md border border-[#E5C6C2] bg-[#FBF0EE] px-3 py-2 text-[12px] leading-relaxed text-[#9F3A32]">
+                  未检测到 whisper-cli 程序，可先运行 <code className="font-tabular">pnpm check-env</code> 查看本机安装步骤。
+                </div>
+              )
+            )}
+
+            {showDownloader && config?.asrStatus?.recommendedModels && (
+              <div className="space-y-2.5 rounded-md border border-[#E6E0D5] bg-[#FAF8F4]/70 p-3">
+                <div className="flex items-center gap-2">
+                  <select
+                    aria-label="选择要下载的离线模型"
+                    disabled={Boolean(downloadJob)}
+                    value={selectedDownloadId}
+                    onChange={(e) =>
+                      setSelectedDownloadId(e.target.value as AsrModelCatalogId)
+                    }
+                    className="font-tabular min-w-0 flex-1 rounded-md border border-[#E6E0D5] bg-[#FFFFFF] px-2.5 py-1.5 text-[12px] text-[#1F1D1A] focus:border-[#A65D37] focus:outline-none disabled:opacity-60"
+                  >
+                    {config.asrStatus.recommendedModels.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name} · ~{item.sizeMb} MB
+                        {item.installed ? ' (已安装)' : ''}
+                      </option>
+                    ))}
+                  </select>
+
+                  {downloadJob ? (
+                    <button
+                      type="button"
+                      onClick={() => void handleCancelModelDownload()}
+                      className="shrink-0 rounded-md border border-[#E5C6C2] bg-[#FFFFFF] px-2.5 py-1.5 text-[12px] font-medium text-[#9F3A32] hover:bg-[#FBF0EE]"
+                    >
+                      取消
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void handleStartModelDownload()}
+                      className="shrink-0 rounded-md bg-[#A65D37] px-3 py-1.5 text-[12px] font-medium text-[#FAF8F4] transition-colors hover:bg-[#8E4E2D]"
+                    >
+                      开始下载
+                    </button>
+                  )}
+                </div>
+
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11.5px] text-[#645E55]">
+                  <input
+                    type="checkbox"
+                    disabled={Boolean(downloadJob)}
+                    checked={useHfMirror}
+                    onChange={(e) => setUseHfMirror(e.target.checked)}
+                    className="accent-[#A65D37]"
+                  />
+                  <span>使用国内镜像 (hf-mirror.com，无需代理)</span>
+                </label>
+
+                {downloadJob && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-[11.5px] text-[#645E55]">
+                      <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
+                        <Loader2 className="h-3 w-3 shrink-0 animate-spin text-[#A65D37]" />
+                        <span className="truncate">{downloadJob.stageLabel}</span>
+                      </span>
+                      <span className="font-tabular shrink-0 text-[#A65D37]">
+                        {downloadJob.progress}%
+                      </span>
+                    </div>
+                    <div className="h-[3px] w-full overflow-hidden rounded-full bg-[#EDE8DF]">
+                      <div
+                        className="h-full bg-[#A65D37] transition-all duration-300"
+                        style={{ width: `${Math.max(3, downloadJob.progress)}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {downloadError && (
+                  <div className="flex items-start gap-1.5 rounded border border-[#E5C6C2] bg-[#FBF0EE] px-2.5 py-1.5 text-[11.5px] text-[#9F3A32]">
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span className="font-tabular [overflow-wrap:anywhere]">
+                      {downloadError}
+                    </span>
+                  </div>
+                )}
               </div>
             )}
           </div>

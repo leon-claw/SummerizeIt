@@ -18,6 +18,7 @@ import {
   importLocalVideo,
   importVideoUrl,
   saveLlmConfig,
+  seedDemoVideos,
 } from '../api/client';
 import { LibraryView } from './LibraryView';
 import { ModelConfigModal } from './ModelConfigModal';
@@ -35,8 +36,10 @@ export function LibraryShell({
   focusImportOnMount = false,
 }: LibraryShellProps) {
   const router = useRouter();
+  const demoMode = Boolean(initialConfig.demoMode);
   const [videos, setVideos] = useState<VideoSummary[]>(initialVideos);
   const [llmConfig, setLlmConfig] = useState<LlmConfigPublic>(initialConfig);
+  const [isSeedingDemo, setIsSeedingDemo] = useState(false);
   const [extractJob, setExtractJob] = useState<JobSnapshot | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [importErrorCode, setImportErrorCode] = useState<JobErrorCode | null>(null);
@@ -57,12 +60,31 @@ export function LibraryShell({
   }, []);
 
   useEffect(() => {
+    if (demoMode) {
+      try {
+        setVideos(
+          initialVideos.map((v) => {
+            const raw = window.localStorage.getItem(
+              `summarizeit:demo-progress:${v.id}`,
+            );
+            const savedPos = raw ? Number(raw) : 0;
+            return Number.isFinite(savedPos) && savedPos > 0
+              ? { ...v, lastPositionSec: savedPos }
+              : v;
+          }),
+        );
+      } catch {
+        setVideos(initialVideos);
+      }
+      return;
+    }
     setVideos(initialVideos);
-  }, [initialVideos]);
+  }, [initialVideos, demoMode]);
 
   useEffect(() => {
+    if (demoMode) return;
     void fetchVideos().then(setVideos).catch(() => {});
-  }, []);
+  }, [demoMode]);
 
   useEffect(() => {
     return () => stopPoll();
@@ -175,10 +197,26 @@ export function LibraryShell({
     setLlmConfig(cleared);
   }, []);
 
+  const handleSeedDemo = useCallback(async () => {
+    if (demoMode || isSeedingDemo) return;
+    setIsSeedingDemo(true);
+    setImportError(null);
+    try {
+      const seeded = await seedDemoVideos();
+      setVideos(seeded);
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : '加载示例视频失败');
+      setImportErrorCode('GENERIC');
+    } finally {
+      setIsSeedingDemo(false);
+    }
+  }, [demoMode, isSeedingDemo]);
+
   return (
     <div className="min-h-screen bg-[#FAF8F4] text-[#1F1D1A]">
       <TopBar
         view="library"
+        demoMode={demoMode}
         isLlmConfigured={llmConfig.isConfigured}
         hasProxy={Boolean(llmConfig.proxyUrl)}
         onOpenModelConfig={() => setIsModelModalOpen(true)}
@@ -186,7 +224,9 @@ export function LibraryShell({
 
       <LibraryView
         videos={videos}
+        demoMode={demoMode}
         isLoadingList={false}
+        isSeedingDemo={isSeedingDemo}
         activeJob={extractJob}
         errorMessage={importError}
         errorCode={importErrorCode}
@@ -210,15 +250,19 @@ export function LibraryShell({
         }}
         onDismissNotice={() => setNoticeMessage(null)}
         onOpenSettings={() => setIsModelModalOpen(true)}
+        onSeedDemo={() => void handleSeedDemo()}
       />
 
-      <ModelConfigModal
-        open={isModelModalOpen}
-        config={llmConfig}
-        onClose={() => setIsModelModalOpen(false)}
-        onSave={handleSaveModelConfig}
-        onClear={handleClearModelConfig}
-      />
+      {!demoMode && (
+        <ModelConfigModal
+          open={isModelModalOpen}
+          config={llmConfig}
+          onClose={() => setIsModelModalOpen(false)}
+          onSave={handleSaveModelConfig}
+          onClear={handleClearModelConfig}
+          onConfigUpdated={setLlmConfig}
+        />
+      )}
     </div>
   );
 }

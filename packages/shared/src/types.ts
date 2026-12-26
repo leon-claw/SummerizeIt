@@ -66,14 +66,30 @@ export interface AsrModelInfo {
   sizeMb: number;
 }
 
+export type AsrModelCatalogId = 'small' | 'large-v3-turbo-q5_0' | 'large-v3-turbo';
+
+export interface AsrModelCatalogItem {
+  id: AsrModelCatalogId;
+  name: string;
+  fileName: string;
+  sizeMb: number;
+  recommended?: boolean;
+  installed: boolean;
+  installedPath?: string;
+}
+
 export interface LocalAsrStatus {
   ready: boolean;
   binaryFound: boolean;
   binaryPath: string;
+  ffmpegFound: boolean;
+  ytDlpFound: boolean;
+  modelsDir: string;
   modelFound: boolean;
   modelPath: string;
   modelName: string;
   availableModels: AsrModelInfo[];
+  recommendedModels: AsrModelCatalogItem[];
 }
 
 export interface LlmConfigInput {
@@ -97,11 +113,12 @@ export interface LlmConfigPublic {
   proxySource: 'file' | 'env' | 'none';
   asrModelPath?: string;
   asrStatus?: LocalAsrStatus;
+  demoMode?: boolean;
 }
 
 export type JobStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
 
-export type JobKind = 'extract' | 'translate';
+export type JobKind = 'extract' | 'translate' | 'model-download';
 
 export type JobErrorCode =
   | 'UNSUPPORTED_URL'
@@ -121,6 +138,8 @@ export interface JobSnapshot {
   alreadyExists?: boolean;
   translatedCount?: number;
   totalCount?: number;
+  downloadedMb?: number;
+  totalMb?: number;
   error?: string;
   errorCode?: JobErrorCode;
 }

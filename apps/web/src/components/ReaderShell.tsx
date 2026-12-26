@@ -32,6 +32,7 @@ export function ReaderShell({
   initialConfig,
   initialSeekSec,
 }: ReaderShellProps) {
+  const demoMode = Boolean(initialConfig.demoMode);
   const [video, setVideo] = useState<VideoDetail>(initialVideo);
   const [llmConfig, setLlmConfig] = useState<LlmConfigPublic>(initialConfig);
 
@@ -182,6 +183,11 @@ export function ReaderShell({
         return;
       }
 
+      if (demoMode) {
+        setTranslationError('演示模式仅展示已内置译文，本地部署后可接入任意大模型实时翻译');
+        return;
+      }
+
       if (!llmConfig.isConfigured) {
         setPendingLangMode(nextMode);
         setModelPromptReason('请先配置 OpenAI 兼容模型以启用字幕翻译');
@@ -191,7 +197,7 @@ export function ReaderShell({
 
       void startTranslation(video, nextMode);
     },
-    [video, isTranslating, llmConfig.isConfigured, startTranslation],
+    [video, demoMode, isTranslating, llmConfig.isConfigured, startTranslation],
   );
 
   const handleCancelTranslation = useCallback(async () => {
@@ -293,8 +299,9 @@ export function ReaderShell({
     <div className="min-h-screen bg-[#FAF8F4] text-[#1F1D1A]">
       <TopBar
         view="reader"
+        demoMode={demoMode}
         activeTitle={video.title}
-        canReextract={Boolean(video.sourceUrl)}
+        canReextract={!demoMode && Boolean(video.sourceUrl)}
         isReextracting={isReextracting}
         isLlmConfigured={llmConfig.isConfigured}
         hasProxy={Boolean(llmConfig.proxyUrl)}
@@ -353,6 +360,7 @@ export function ReaderShell({
 
       <ReaderView
         video={video}
+        demoMode={demoMode}
         initialSeekSec={initialSeekSec}
         langMode={langMode}
         isTranslating={isTranslating}
@@ -365,18 +373,21 @@ export function ReaderShell({
         onDismissTranslationError={() => setTranslationError(null)}
       />
 
-      <ModelConfigModal
-        open={isModelModalOpen}
-        config={llmConfig}
-        promptReason={modelPromptReason}
-        onClose={() => {
-          setIsModelModalOpen(false);
-          setModelPromptReason(null);
-          setPendingLangMode(null);
-        }}
-        onSave={handleSaveModelConfig}
-        onClear={handleClearModelConfig}
-      />
+      {!demoMode && (
+        <ModelConfigModal
+          open={isModelModalOpen}
+          config={llmConfig}
+          promptReason={modelPromptReason}
+          onClose={() => {
+            setIsModelModalOpen(false);
+            setModelPromptReason(null);
+            setPendingLangMode(null);
+          }}
+          onSave={handleSaveModelConfig}
+          onClear={handleClearModelConfig}
+          onConfigUpdated={setLlmConfig}
+        />
+      )}
     </div>
   );
 }

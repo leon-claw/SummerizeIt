@@ -17,6 +17,11 @@ import type {
   VideoDetail,
   VideoSummary,
 } from '@summarizeit/shared';
+import {
+  DEMO_VIDEOS,
+  getDemoVideoById,
+  getDemoVideoSummaries,
+} from './demo';
 import { getLocalAsrStatus } from './services/localAsr';
 
 interface StoredConfigFile {
@@ -67,13 +72,17 @@ export class LibraryStore {
   readonly libraryDir: string;
   readonly indexFilePath: string;
   readonly configFilePath: string;
+  readonly demoMode: boolean;
 
-  constructor(dataDir: string) {
+  constructor(dataDir: string, options: { demoMode?: boolean } = {}) {
     this.dataDir = resolve(dataDir);
     this.libraryDir = join(this.dataDir, 'library');
     this.indexFilePath = join(this.libraryDir, 'index.json');
     this.configFilePath = join(this.dataDir, 'config.json');
-    mkdirSync(this.libraryDir, { recursive: true });
+    this.demoMode = Boolean(options.demoMode);
+    if (!this.demoMode) {
+      mkdirSync(this.libraryDir, { recursive: true });
+    }
   }
 
   private assertSafeId(id: string): void {
@@ -115,6 +124,9 @@ export class LibraryStore {
   }
 
   listVideos(): VideoSummary[] {
+    if (this.demoMode) {
+      return getDemoVideoSummaries();
+    }
     return this.readIndex();
   }
 
@@ -152,6 +164,9 @@ export class LibraryStore {
 
   getVideo(id: string): VideoDetail | null {
     if (!SAFE_ID_RE.test(id)) return null;
+    if (this.demoMode) {
+      return getDemoVideoById(id);
+    }
     const dir = this.videoDir(id);
     const meta = readJsonSafe<VideoSummary>(join(dir, 'meta.json'));
     const transcript = readJsonSafe<{ segments: TranscriptSegment[] }>(
@@ -162,6 +177,28 @@ export class LibraryStore {
       ...meta,
       segments: transcript.segments,
     };
+  }
+
+  seedDemoVideos(): VideoSummary[] {
+    if (this.demoMode) {
+      return getDemoVideoSummaries();
+    }
+    const now = new Date().toISOString();
+    for (const demo of DEMO_VIDEOS) {
+      const existing =
+        (demo.youtubeVideoId
+          ? this.findVideoByYoutubeId(demo.youtubeVideoId)
+          : null) ?? this.getVideo(demo.id);
+      if (existing) continue;
+      this.saveVideo({
+        ...demo,
+        lastPositionSec: 0,
+        createdAt: demo.createdAt || now,
+        updatedAt: demo.updatedAt || now,
+        segments: demo.segments.map((s) => ({ ...s })),
+      });
+    }
+    return this.listVideos();
   }
 
   saveVideo(detail: VideoDetail): VideoDetail {
@@ -281,6 +318,7 @@ export class LibraryStore {
   }
 
   getResolvedLlmConfig(): ResolvedLlmConfig | null {
+    if (this.demoMode) return null;
     const fileCfg = readJsonSafe<StoredConfigFile>(this.configFilePath);
     if (fileCfg && fileCfg.baseUrl?.trim() && fileCfg.model?.trim()) {
       return {
@@ -309,6 +347,7 @@ export class LibraryStore {
   }
 
   getResolvedProxyUrl(): { proxyUrl: string; source: 'file' | 'env' | 'none' } {
+    if (this.demoMode) return { proxyUrl: '', source: 'none' };
     const fileCfg = readJsonSafe<StoredConfigFile>(this.configFilePath);
     if (fileCfg?.proxyUrl?.trim()) {
       return { proxyUrl: fileCfg.proxyUrl.trim(), source: 'file' };
@@ -336,6 +375,21 @@ export class LibraryStore {
   }
 
   getPublicLlmConfig(): LlmConfigPublic {
+    if (this.demoMode) {
+      return {
+        isConfigured: false,
+        source: 'none',
+        preset: 'deepseek',
+        baseUrl: '',
+        model: '',
+        hasApiKey: false,
+        apiKeyMasked: '',
+        proxyUrl: '',
+        proxySource: 'none',
+        demoMode: true,
+      };
+    }
+
     const resolved = this.getResolvedLlmConfig();
     const proxy = this.getResolvedProxyUrl();
     const asrModelPath = this.getResolvedAsrModelPath();

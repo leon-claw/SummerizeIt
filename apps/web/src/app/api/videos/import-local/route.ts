@@ -1,10 +1,17 @@
 import { startLocalImportJob } from '../../../../server/handlers';
-import { getJobManager, getLibraryStore } from '../../../../server/runtime';
+import {
+  getJobManager,
+  getLibraryStore,
+  guardDemoModeWrite,
+} from '../../../../server/runtime';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
+  const blocked = guardDemoModeWrite();
+  if (blocked) return blocked;
+
   const form = await request.formData();
   const videoEntry = form.get('video');
   const subtitleEntry = form.get('subtitle');

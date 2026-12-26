@@ -1,0 +1,20 @@
+services:
+  summarizeit:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: summarizeit
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - DATA_DIR=/app/data
+      - SUMMARIZE_WHISPER_MODELS_DIR=/app/models
+      - ASR_CONCURRENCY=${ASR_CONCURRENCY:-1}
+      - DEMO_MODE=${DEMO_MODE:-false}
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models

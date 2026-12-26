@@ -1,10 +1,17 @@
 import { startUrlImportJob } from '../../../../server/handlers';
-import { getJobManager, getLibraryStore } from '../../../../server/runtime';
+import {
+  getJobManager,
+  getLibraryStore,
+  guardDemoModeWrite,
+} from '../../../../server/runtime';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
+  const blocked = guardDemoModeWrite();
+  if (blocked) return blocked;
+
   const body = (await request.json().catch(() => ({}))) as {
     url?: unknown;
     forceReextract?: unknown;

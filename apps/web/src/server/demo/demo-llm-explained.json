@@ -1,0 +1,373 @@
+{
+  "id": "demo-llm-explained",
+  "title": "Large Language Models explained briefly",
+  "channel": "3Blue1Brown",
+  "thumbnailUrl": "https://i.ytimg.com/vi/LPZh9BOjkQs/maxresdefault.jpg",
+  "chapters": [
+    {
+      "startSec": 0,
+      "endSec": 35,
+      "title": "How chatbots work"
+    },
+    {
+      "startSec": 35,
+      "endSec": 88,
+      "title": "Large language models"
+    },
+    {
+      "startSec": 88,
+      "endSec": 128,
+      "title": "Training and parameters"
+    },
+    {
+      "startSec": 128,
+      "endSec": 198,
+      "title": "Learning through refinement"
+    },
+    {
+      "startSec": 198,
+      "endSec": 226,
+      "title": "Computational scale"
+    },
+    {
+      "startSec": 226,
+      "endSec": 255,
+      "title": "Pre-training and RLHF"
+    },
+    {
+      "startSec": 255,
+      "endSec": 282,
+      "title": "The role of GPUs"
+    },
+    {
+      "startSec": 282,
+      "endSec": 338,
+      "title": "Transformer architecture"
+    },
+    {
+      "startSec": 338,
+      "endSec": 387,
+      "title": "Attention mechanism"
+    },
+    {
+      "startSec": 387,
+      "endSec": 425,
+      "title": "Emergent behavior"
+    },
+    {
+      "startSec": 425,
+      "endSec": 478,
+      "title": "Further learning resources"
+    }
+  ],
+  "sourceType": "youtube",
+  "sourceLabel": "YouTube",
+  "sourceUrl": "https://www.youtube.com/watch?v=LPZh9BOjkQs",
+  "youtubeVideoId": "LPZh9BOjkQs",
+  "language": "en",
+  "isTranslated": true,
+  "translatedCount": 42,
+  "timestampSource": "exact",
+  "durationSec": 478,
+  "lastPositionSec": 0,
+  "segmentCount": 42,
+  "createdAt": "2026-12-21T09:00:00.000Z",
+  "updatedAt": "2026-12-21T09:00:00.000Z",
+  "coverTone": "slate",
+  "segments": [
+    {
+      "id": "seg-1",
+      "startSec": 1.14,
+      "endSec": 7.14,
+      "text": "Imagine you happen across a short movie script that describes a scene between a person and their AI assistant.",
+      "translatedText": "想象一下，你偶然发现了一个电影剧本短片，它描述了一个人和他的人工智能助手之间的场景。"
+    },
+    {
+      "id": "seg-2",
+      "startSec": 7.48,
+      "endSec": 20.96,
+      "text": "The script has what the person asks the AI, but the AI's response has been torn off. Suppose you also have this powerful magical machine that can take any text and provide a sensible prediction of what word comes next.",
+      "translatedText": "剧本里有这个人向人工智能提出的问题，但人工智能的回答却被撕掉了。假设你也有一台功能强大的神奇机器，它能让你输入任何文本，并合理预测下一个单词是什么。"
+    },
+    {
+      "id": "seg-3",
+      "startSec": 21.5,
+      "endSec": 32.74,
+      "text": "You could then finish the script by feeding in what you have to the machine, seeing what it would predict to start the AI's answer, and then repeating this over and over with a growing script completing the dialogue.",
+      "translatedText": "然后，您就可以向机器输入所需的内容，完成脚本、看它会预测什么来启动人工智能的答案、然后一遍又一遍地重复，用不断增加的脚本来完成对话。"
+    },
+    {
+      "id": "seg-4",
+      "startSec": 33.38,
+      "endSec": 36.48,
+      "text": "When you interact with a chatbot, this is exactly what's happening.",
+      "translatedText": "当你与聊天机器人互动时，这正是正在发生的事情。"
+    },
+    {
+      "id": "seg-5",
+      "startSec": 37.02,
+      "endSec": 43.98,
+      "text": "A large language model is a sophisticated mathematical function that predicts what word comes next for any piece of text.",
+      "translatedText": "大型语言模型是一个复杂的数学函数；它能预测任何文本的下一个单词。"
+    },
+    {
+      "id": "seg-6",
+      "startSec": 44.38,
+      "endSec": 62.04,
+      "text": "Instead of predicting one word with certainty, though, what it does is assign a probability to all possible next words. To build a chatbot, what you do is lay out some text that describes an interaction between a user and a hypothetical AI assistant, you add on whatever the user types in as the first part of",
+      "translatedText": "不过，我们并不能肯定地预测一个词；它的作用是为所有可能的下一个词分配一个概率。要创建一个聊天机器人，你需要编写一些文本，描述用户之间的交互过程和一个假想的人工智能助手，将用户输入的任何内容添加为"
+    },
+    {
+      "id": "seg-7",
+      "startSec": 62.04,
+      "endSec": 72.46,
+      "text": "the interaction, and then have the model repeatedly predict the next word that such a hypothetical AI assistant would say in response, and that's what's presented to the user.",
+      "translatedText": "互动的第一部分，然后让模型反复预测下一个单词，这样的假想的人工智能助手会说什么，用户就会听到什么。"
+    },
+    {
+      "id": "seg-8",
+      "startSec": 73.08,
+      "endSec": 79.5,
+      "text": "In doing this, the output tends to look a lot more natural if you allow it to select less likely words along the way at random.",
+      "translatedText": "这样做的结果往往看起来更自然，如果你可以让它沿途随机选择不太可能出现的单词。"
+    },
+    {
+      "id": "seg-9",
+      "startSec": 80.14,
+      "endSec": 87.1,
+      "text": "So what this means is even though the model itself is deterministic, a given prompt typically gives a different answer each time it's run.",
+      "translatedText": "因此，这意味着即使模型本身是确定性的、每次运行某个提示时，给出的答案通常都不同。"
+    },
+    {
+      "id": "seg-10",
+      "startSec": 88.04,
+      "endSec": 94.1,
+      "text": "Models learn how to make these predictions by processing an enormous amount of text, typically pulled from the internet.",
+      "translatedText": "模型通过处理大量文本来学习如何做出这些预测、通常是从互联网上下载的。"
+    },
+    {
+      "id": "seg-11",
+      "startSec": 94.1,
+      "endSec": 104.36,
+      "text": "For a standard human to read the amount of text that was used to train GPT-3, for example, if they read non-stop 24-7, it would take over 2600 years.",
+      "translatedText": "对于一个标准人来说，阅读的文字量与训练 GPT-3 所用的文字量相当、例如，如果他们 24 小时不停地阅读，则需要 2600 多年。"
+    },
+    {
+      "id": "seg-12",
+      "startSec": 104.72,
+      "endSec": 111.78,
+      "text": "Larger models since then train on much, much more. You can think of training a little bit like tuning the dials on a big machine.",
+      "translatedText": "从那时起，更大型的机型的训练内容要多得多。你可以把训练想象成调试一台大机器上的刻度盘。"
+    },
+    {
+      "id": "seg-13",
+      "startSec": 112.28,
+      "endSec": 120.38,
+      "text": "The way that a language model behaves is entirely determined by these many different continuous values, usually called parameters or weights.",
+      "translatedText": "语言模型的行为方式完全由以下因素决定许多不同的连续值，通常称为参数或权重。"
+    },
+    {
+      "id": "seg-14",
+      "startSec": 121.02,
+      "endSec": 127.18,
+      "text": "Changing those parameters will change the probabilities that the model gives for the next word on a given input.",
+      "translatedText": "改变这些参数将改变模型根据给定输入给出的下一个单词是某单词的概率。"
+    },
+    {
+      "id": "seg-15",
+      "startSec": 127.86,
+      "endSec": 138.04,
+      "text": "What puts the large in large language model is how they can have hundreds of billions of these parameters. No human ever deliberately sets those parameters.",
+      "translatedText": "大型语言模型中的 “大型” 是指它们可以有数千亿个这样的参数。没有人会故意设置这些参数。"
+    },
+    {
+      "id": "seg-16",
+      "startSec": 138.44,
+      "endSec": 146.56,
+      "text": "Instead, they begin at random, meaning the model just outputs gibberish, but they're repeatedly refined based on many example pieces of text.",
+      "translatedText": "相反，它们是随机开始的，这意味着模型只会输出胡言乱语、但它们是在许多文本示例的基础上反复推敲出来的。"
+    },
+    {
+      "id": "seg-17",
+      "startSec": 147.14,
+      "endSec": 162.34,
+      "text": "One of these training examples could be just a handful of words, or it could be thousands, but in either case, the way this works is to pass in all but the last word from that example into the model and compare the prediction that it makes with the true last word from the example.",
+      "translatedText": "其中一个训练示例可能只是寥寥数语、也可能是成千上万，但无论哪种情况，其工作方式都是将该示例中除最后一个字以外的所有内容输入模型，并将其预测结果与示例中最后一个词的真实值进行比较。"
+    },
+    {
+      "id": "seg-18",
+      "startSec": 163.26,
+      "endSec": 175,
+      "text": "An algorithm called backpropagation is used to tweak all of the parameters in such a way that it makes the model a little more likely to choose the true last word and a little less likely to choose all the others.",
+      "translatedText": "使用一种名为反向传播的算法来调整所有参数使模型更有可能选择真正的最后一个词，而不太可能选择其他所有词。"
+    },
+    {
+      "id": "seg-19",
+      "startSec": 175.74,
+      "endSec": 188.44,
+      "text": "When you do this for many, many trillions of examples, not only does the model start to give more accurate predictions on the training data, but it also starts to make more reasonable predictions on text that it's never seen before.",
+      "translatedText": "当你对数以万亿计的例子进行计算时、不仅如此，模型还能开始对训练数据做出更准确的预测、但它也开始对文本进行更合理的预测，而它从来没有见过的。"
+    },
+    {
+      "id": "seg-20",
+      "startSec": 189.42,
+      "endSec": 198.88,
+      "text": "Given the huge number of parameters and the enormous amount of training data, the scale of computation involved in training a large language model is mind-boggling.",
+      "translatedText": "鉴于参数数量庞大，训练数据量巨大、训练一个大型语言模型所需的计算量是惊人的。"
+    },
+    {
+      "id": "seg-21",
+      "startSec": 199.6,
+      "endSec": 212.54,
+      "text": "To illustrate, imagine that you could perform one billion additions and multiplications every single second. How long do you think it would take for you to do all of the operations involved in training the largest language models?",
+      "translatedText": "为了说明这一点，想象一下您可以执行一个每秒进行十亿次加法和乘法运算。你认为你需要多长时间才能完成所有的训练最大语言模型涉及哪些操作？"
+    },
+    {
+      "id": "seg-22",
+      "startSec": 213.46,
+      "endSec": 223.9,
+      "text": "Do you think it would take a year? Maybe something like 10,000 years? The answer is actually much more than that. It's well over 100 million years.",
+      "translatedText": "你认为这需要一年时间吗？也许是一万年？答案其实远不止这些。已经超过一亿年了。"
+    },
+    {
+      "id": "seg-23",
+      "startSec": 225.52,
+      "endSec": 236.2,
+      "text": "This is only part of the story, though. This whole process is called pre-training. The goal of auto-completing a random passage of text from the internet is very different from the goal of being a good AI assistant.",
+      "translatedText": "不过，这只是故事的一部分。整个过程称为预培训。自动完成一段随机文本的目标是互联网与成为优秀的人工智能助手的目标截然不同。"
+    },
+    {
+      "id": "seg-24",
+      "startSec": 236.88,
+      "endSec": 243.76,
+      "text": "To address this, chatbots undergo another type of training, just as important, called reinforcement learning with human feedback.",
+      "translatedText": "为了解决这个问题，聊天机器人需要接受另一种培训、同样重要的是，基于人类反馈的强化学习（RLHF）。"
+    },
+    {
+      "id": "seg-25",
+      "startSec": 244.48,
+      "endSec": 254.78,
+      "text": "Workers flag unhelpful or problematic predictions, and their corrections further change the model's parameters, making them more likely to give predictions that users prefer.",
+      "translatedText": "工人对无益或有问题的预测进行标记、及其修正进一步改变了模型参数、使它们更有可能提供用户喜欢的预测。"
+    },
+    {
+      "id": "seg-26",
+      "startSec": 254.78,
+      "endSec": 267.26,
+      "text": "Looking back at the pre-training, though, this staggering amount of computation is only made possible by using special computer chips that are optimized for running many operations in parallel, known as GPUs.",
+      "translatedText": "不过，回顾培训前的情况，这惊人的计算只有使用特殊的计算机芯片才能进行计算。这些芯片是为并行运行许多操作而优化的，他们被称作GPU。"
+    },
+    {
+      "id": "seg-27",
+      "startSec": 268.12,
+      "endSec": 282.44,
+      "text": "However, not all language models can be easily parallelized. Prior to 2017, most language models would process text one word at a time, but then a team of researchers at Google introduced a new model known as the transformer.",
+      "translatedText": "然而，并非所有语言模型都能轻松实现并行化。2017 年之前，大多数语言模型都是一个词一个词地处理文本、但后来，谷歌的一个研究团队推出了一种被称为“变换器” 的新模式。"
+    },
+    {
+      "id": "seg-28",
+      "startSec": 283.3,
+      "endSec": 297.42,
+      "text": "Transformers don't read text from the start to the finish, they soak it all in at once, in parallel. The very first step inside a transformer, and most other language models for that matter, is to associate each word with a long list of numbers.",
+      "translatedText": "变换器不会从头到尾阅读文字、他们会同时并行地吸收所有信息。这是变换器和大多数其他语言模型的第一步、就是将每个单词与一长串数字联系起来。"
+    },
+    {
+      "id": "seg-29",
+      "startSec": 297.86,
+      "endSec": 310.28,
+      "text": "The reason for this is that the training process only works with continuous values, so you have to somehow encode language using numbers, and each of these lists of numbers may somehow encode the meaning of the corresponding word.",
+      "translatedText": "原因是训练过程只适用于连续值、因此，你必须用数字对语言进行编码、而这些数字列表中的每一个都可能以某种方式编码了相应的词。"
+    },
+    {
+      "id": "seg-30",
+      "startSec": 310.28,
+      "endSec": 326.56,
+      "text": "What makes transformers unique is their reliance on a special operation known as attention. This operation gives all of these lists of numbers a chance to talk to one another and refine the meanings they encode based on the context around, all done in parallel.",
+      "translatedText": "变换器的独特之处在于它们依靠一种被称为 “注意力” 的特殊操作。该操作让所有这些数字列表有机会相互对话，并根据周围的语境完善它们所编码的含义，所有这些都是同步进行的。"
+    },
+    {
+      "id": "seg-31",
+      "startSec": 327.4,
+      "endSec": 336.18,
+      "text": "For example, the numbers encoding the word bank might be changed based on the context surrounding it to somehow encode the more specific notion of a riverbank.",
+      "translatedText": "例如，编码词库的数字可能会根据它周围的语境以某种方式编码了河岸这一更为具体的概念。"
+    },
+    {
+      "id": "seg-32",
+      "startSec": 337.28,
+      "endSec": 341.03,
+      "text": "Transformers typically also include a second type of operation known",
+      "translatedText": "变换器通常还包括第二种运行方式，即"
+    },
+    {
+      "id": "seg-33",
+      "startSec": 341.03,
+      "endSec": 348.42,
+      "text": "as a feed-forward neural network, and this gives the model extra capacity to store more patterns about language learned during training.",
+      "translatedText": "作为一个前馈神经网络，这就为模型提供了额外的能够存储更多在训练中学到的语言模式。"
+    },
+    {
+      "id": "seg-34",
+      "startSec": 349.28,
+      "endSec": 366,
+      "text": "All of this data repeatedly flows through many different iterations of these two fundamental operations, and as it does so, the hope is that each list of numbers is enriched to encode whatever information might be needed to make an accurate prediction of what word follows in the passage.",
+      "translatedText": "所有这些数据都会反复流经许多不同的在进行这两项基本操作时、希望每一个数字列表都能被丰富，以编码任何要准确预测什么词可能需要的信息在该段中如下。"
+    },
+    {
+      "id": "seg-35",
+      "startSec": 367,
+      "endSec": 382.06,
+      "text": "At the end, one final function is performed on the last vector in this sequence, which now has had a chance to be influenced by all the other context from the input text, as well as everything the model learned during training, to produce a prediction of the next word.",
+      "translatedText": "最后，对序列中的最后一个向量执行最后一个函数、现在有机会受到输入文本中所有其他上下文的影响、以及模型在训练过程中学到的所有知识、来预测下一个单词。"
+    },
+    {
+      "id": "seg-36",
+      "startSec": 382.48,
+      "endSec": 387.36,
+      "text": "Again, the model's prediction looks like a probability for every possible next word.",
+      "translatedText": "同样，模型的预测看起来就像是每个可能的下一个单词的概率。"
+    },
+    {
+      "id": "seg-37",
+      "startSec": 388.56,
+      "endSec": 401.82,
+      "text": "Although researchers design the framework for how each of these steps work, it's important to understand that the specific behavior is an emergent phenomenon based on how those hundreds of billions of parameters are tuned during training.",
+      "translatedText": "尽管研究人员为这些步骤中的每一步设计了工作框架、重要的是要明白，具体行为是一种新出现的现象基于在训练过程中如何调整这些千亿级参数。"
+    },
+    {
+      "id": "seg-38",
+      "startSec": 402.48,
+      "endSec": 419.24,
+      "text": "This makes it incredibly challenging to determine why the model makes the exact predictions that it does. What you can see is that when you use large language model predictions to autocomplete a prompt, the words that it generates are uncannily fluent, fascinating, and even useful.",
+      "translatedText": "这导致一个难题：如何确定为什么模型能做出准确的预测。您可以看到，当您使用大型语言模型预测来自动完成提示，它所产生的词语却异常流畅、引人入胜，甚至非常有用。"
+    },
+    {
+      "id": "seg-39",
+      "startSec": 425.72,
+      "endSec": 431.98,
+      "text": "If you're a new viewer and you're curious about more details on how transformers and attention work, boy do I have some material for you.",
+      "translatedText": "如果您是新观众，并想了解更多关于如何变换器和注意力工作，我有一些材料要给你们。"
+    },
+    {
+      "id": "seg-40",
+      "startSec": 432.4,
+      "endSec": 441.72,
+      "text": "One option is to jump into a series I made about deep learning, where we visualize and motivate the details of attention and all the other steps in a transformer.",
+      "translatedText": "一种方法是跳进我制作的深度学习系列、在这里，我们将注意力的细节和所有其他步骤可视化并加以激励在变换器中。"
+    },
+    {
+      "id": "seg-41",
+      "startSec": 442.1,
+      "endSec": 448.64,
+      "text": "Also, on my second channel I just posted a talk I gave a couple months ago about this topic for the company TNG in Munich.",
+      "translatedText": "另外，在我的第二个频道上，我刚刚发布了我在几个月前发表的演讲，这些演讲是为慕尼黑的 TNG 公司做的。"
+    },
+    {
+      "id": "seg-42",
+      "startSec": 449.08,
+      "endSec": 456.94,
+      "text": "Sometimes I actually prefer the content I make as a casual talk rather than a produced video, but I leave it up to you which one of these feels like the better follow-on.",
+      "translatedText": "有时，我其实更喜欢把自己制作的内容当作一次随意的谈话，而不是制作出来的视频，但我让你们自己决定哪一个更像后续节目。"
+    }
+  ]
+}

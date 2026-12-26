@@ -20,6 +20,7 @@ import {
 
 interface ReaderViewProps {
   video: VideoDetail;
+  demoMode?: boolean;
   initialSeekSec: number;
   langMode: TranscriptLangMode;
   isTranslating: boolean;
@@ -34,6 +35,7 @@ interface ReaderViewProps {
 
 export function ReaderView({
   video,
+  demoMode = false,
   initialSeekSec,
   langMode,
   isTranslating,
@@ -84,14 +86,42 @@ export function ReaderView({
     }
   }, [video.id, initialSeekSec]);
 
+  useEffect(() => {
+    if (!demoMode || initialSeekSec > 0) return;
+    try {
+      const saved = Number(
+        window.localStorage.getItem(`summarizeit:demo-progress:${video.id}`),
+      );
+      if (Number.isFinite(saved) && saved > 0) {
+        setCurrentTime(saved);
+        latestTimeRef.current = saved;
+        lastSavedTimeRef.current = saved;
+        playerRef.current?.seekTo(saved);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [demoMode, initialSeekSec, video.id]);
+
   const flushProgress = useCallback(
     (force = false) => {
       const pos = Math.round(latestTimeRef.current);
       if (!force && Math.abs(pos - lastSavedTimeRef.current) < 2) return;
       lastSavedTimeRef.current = pos;
+      if (demoMode) {
+        try {
+          window.localStorage.setItem(
+            `summarizeit:demo-progress:${video.id}`,
+            String(pos),
+          );
+        } catch {
+          // ignore
+        }
+        return;
+      }
       void updateVideoProgress(video.id, pos).catch(() => {});
     },
-    [video.id],
+    [video.id, demoMode],
   );
 
   useEffect(() => {

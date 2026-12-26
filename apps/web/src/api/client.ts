@@ -1,10 +1,18 @@
 import type {
+  AsrModelCatalogId,
   JobSnapshot,
   LlmConfigInput,
   LlmConfigPublic,
   VideoDetail,
   VideoSummary,
 } from '@summarizeit/shared';
+
+const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH ?? '').replace(/\/+$/, '');
+
+function withBasePath(path: string): string {
+  if (!BASE_PATH || !path.startsWith('/')) return path;
+  return `${BASE_PATH}${path}`;
+}
 
 export class ApiError extends Error {
   status: number;
@@ -18,7 +26,7 @@ export class ApiError extends Error {
 }
 
 async function requestJson<T>(input: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(input, init);
+  const res = await fetch(withBasePath(input), init);
   const text = await res.text();
   let data: Record<string, unknown> = {};
   if (text) {
@@ -188,7 +196,7 @@ export async function clearLlmConfig(): Promise<LlmConfigPublic> {
 export async function testLlmConfig(
   input: LlmConfigInput,
 ): Promise<{ ok: boolean; message: string }> {
-  const res = await fetch('/api/config/test', {
+  const res = await fetch(withBasePath('/api/config/test'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
@@ -199,10 +207,48 @@ export async function testLlmConfig(
 export async function testProxyConfig(
   proxyUrl: string,
 ): Promise<{ ok: boolean; latencyMs?: number; message: string }> {
-  const res = await fetch('/api/config/test-proxy', {
+  const res = await fetch(withBasePath('/api/config/test-proxy'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ proxyUrl }),
   });
   return (await res.json()) as { ok: boolean; latencyMs?: number; message: string };
+}
+
+export async function downloadAsrModel(
+  modelId: AsrModelCatalogId,
+  useMirror: boolean,
+): Promise<
+  | { alreadyInstalled: true; modelPath: string; config: LlmConfigPublic }
+  | { alreadyInstalled: false; job: JobSnapshot }
+> {
+  const res = await requestJson<{
+    alreadyInstalled?: boolean;
+    modelPath?: string;
+    config?: LlmConfigPublic;
+    job?: JobSnapshot;
+  }>('/api/asr/models/download', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ modelId, useMirror }),
+  });
+  if (res.alreadyInstalled && res.config && res.modelPath) {
+    return {
+      alreadyInstalled: true,
+      modelPath: res.modelPath,
+      config: res.config,
+    };
+  }
+  if (!res.job) {
+    throw new ApiError('创建模型下载任务失败', 500);
+  }
+  return { alreadyInstalled: false, job: res.job };
+}
+
+export async function seedDemoVideos(): Promise<VideoSummary[]> {
+  const res = await requestJson<{ videos: VideoSummary[] }>(
+    '/api/videos/seed-demo',
+    { method: 'POST' },
+  );
+  return res.videos;
 }

@@ -1,5 +1,5 @@
 import type { LlmConfigInput } from '@summarizeit/shared';
-import { getLibraryStore } from '../../../server/runtime';
+import { getLibraryStore, guardDemoModeWrite } from '../../../server/runtime';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,6 +22,9 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
+  const blocked = guardDemoModeWrite();
+  if (blocked) return blocked;
+
   const body = (await request.json().catch(() => ({}))) as Partial<LlmConfigInput>;
   const baseUrl = typeof body.baseUrl === 'string' ? body.baseUrl.trim() : undefined;
   const model = typeof body.model === 'string' ? body.model.trim() : undefined;
@@ -61,5 +64,8 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE() {
+  const blocked = guardDemoModeWrite();
+  if (blocked) return blocked;
+
   return Response.json({ config: getLibraryStore().clearLlmConfig() });
 }

@@ -1,11 +1,14 @@
 import type { LlmConfigInput } from '@summarizeit/shared';
-import { getLibraryStore } from '../../../../server/runtime';
+import { getLibraryStore, guardDemoModeWrite } from '../../../../server/runtime';
 import { testLlmConnection } from '../../../../server/services/translate';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
+  const blocked = guardDemoModeWrite();
+  if (blocked) return blocked;
+
   const body = (await request.json().catch(() => ({}))) as Partial<LlmConfigInput>;
   const stored = getLibraryStore().getResolvedLlmConfig();
 

@@ -3,8 +3,9 @@
   "private": true,
   "packageManager": "pnpm@10.16.1",
   "scripts": {
+    "check-env": "node scripts/setup.mjs",
     "dev": "pnpm --filter @summarizeit/web dev",
-    "build": "pnpm --filter @summarizeit/shared build && pnpm --filter @summarizeit/web build",
+    "build": "pnpm --filter @summarizeit/web build",
     "start": "pnpm --filter @summarizeit/web start",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test"

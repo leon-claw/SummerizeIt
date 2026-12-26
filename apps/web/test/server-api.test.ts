@@ -1,23 +1,34 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { POST as downloadModelRoute } from '../src/app/api/asr/models/download/route';
+import { PUT as putConfigRoute } from '../src/app/api/config/route';
+import { POST as importUrlRoute } from '../src/app/api/videos/import-url/route';
 import {
   buildMediaRangeResponse,
   startTranslateJob,
   startUrlImportJob,
 } from '../src/server/handlers';
 import { JobManager } from '../src/server/jobs';
+import { guardDemoModeWrite } from '../src/server/runtime';
 import {
   extractCanonicalBilibiliIdentity,
   parseYtDlpDownloadPercent,
 } from '../src/server/services/bilibiliExtractor';
 import { ExtractionError } from '../src/server/services/extractionError';
 import {
+  AsrExecutionQueue,
   parseWhisperProgressPercent,
+  resolveBinaryOnSystem,
   resolveWhisperModelPath,
   scanAvailableAsrModels,
 } from '../src/server/services/localAsr';
+import {
+  getCatalogModelSpec,
+  resolveModelDownloadUrl,
+  startModelDownloadJob,
+} from '../src/server/services/modelDownloader';
 import {
   buildSegmentsFromSummarizeJson,
   buildSummarizeEnv,
@@ -609,5 +620,223 @@ describe('@summarizeit/web server handlers & services', () => {
       'seg-3': '段落三',
     });
     expect(progressEvents).toEqual([{ pct: 100, done: 3, total: 3 }]);
+  });
+
+  it('serves bundled read-only Demo videos without touching disk and blocks writes with HTTP 403', async () => {
+    const nonexistentPath = join(
+      tmpdir(),
+      `summarizeit-readonly-never-created-${Date.now()}`,
+    );
+    const demoStore = new LibraryStore(nonexistentPath, { demoMode: true });
+    expect(existsSync(nonexistentPath)).toBe(false);
+
+    const summaries = demoStore.listVideos();
+    expect(summaries).toHaveLength(3);
+    for (const s of summaries) {
+      const detail = demoStore.getVideo(s.id);
+      expect(detail).not.toBeNull();
+      expect(detail!.segments.length).toBeGreaterThan(10);
+      expect(detail!.isTranslated).toBe(true);
+      expect(detail!.chapters?.length ?? 0).toBeGreaterThan(0);
+    }
+
+    const demoCfg = demoStore.getPublicLlmConfig();
+    expect(demoCfg.demoMode).toBe(true);
+    expect(demoCfg.isConfigured).toBe(false);
+    expect(demoCfg.asrStatus).toBeUndefined();
+
+    // Local mode seedDemoVideos populates and deduplicates cleanly
+    const { store: localStore } = createTestEnv();
+    expect(localStore.seedDemoVideos()).toHaveLength(3);
+    expect(localStore.seedDemoVideos()).toHaveLength(3);
+
+    // Demo write guard returns HTTP 403 DEMO_MODE_READONLY across mutating route handlers
+    const prevDemoEnv = process.env.DEMO_MODE;
+    try {
+      process.env.DEMO_MODE = 'true';
+      const blocked = guardDemoModeWrite();
+      expect(blocked?.status).toBe(403);
+      const body = (await blocked?.json()) as { code?: string };
+      expect(body.code).toBe('DEMO_MODE_READONLY');
+
+      const urlRes = await importUrlRoute(
+        new Request('http://localhost/api/videos/import-url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: 'https://example.com' }),
+        }),
+      );
+      expect(urlRes.status).toBe(403);
+      expect(((await urlRes.json()) as { code?: string }).code).toBe('DEMO_MODE_READONLY');
+
+      const cfgRes = await putConfigRoute(
+        new Request('http://localhost/api/config', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ proxyUrl: 'http://127.0.0.1:9999' }),
+        }),
+      );
+      expect(cfgRes.status).toBe(403);
+
+      const dlRes = await downloadModelRoute(
+        new Request('http://localhost/api/asr/models/download', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ modelId: 'small' }),
+        }),
+      );
+      expect(dlRes.status).toBe(403);
+    } finally {
+      if (prevDemoEnv === undefined) delete process.env.DEMO_MODE;
+      else process.env.DEMO_MODE = prevDemoEnv;
+    }
+  });
+
+  it('enforces serial FIFO ASR queue with immediate queued-job cancellation and Windows .exe binary lookup', async () => {
+    const queue = new AsrExecutionQueue(1);
+    const events: string[] = [];
+    let releaseFirst!: () => void;
+
+    const first = queue.run({}, async () => {
+      events.push('first:start');
+      await new Promise<void>((r) => {
+        releaseFirst = r;
+      });
+      events.push('first:end');
+      return 'one';
+    });
+
+    const cancelSecond = new AbortController();
+    const queuePositions: number[] = [];
+    const second = queue.run(
+      {
+        signal: cancelSecond.signal,
+        onQueuePosition: (pos) => queuePositions.push(pos),
+      },
+      async () => {
+        events.push('second:start');
+        return 'two';
+      },
+    );
+
+    const third = queue.run({}, async () => {
+      events.push('third:start');
+      return 'three';
+    });
+
+    expect(queuePositions).toEqual([1]);
+
+    // Cancelling queued second task must reject immediately while first is still running
+    cancelSecond.abort();
+    await expect(second).rejects.toThrow('操作已取消');
+
+    releaseFirst();
+    expect(await first).toBe('one');
+    expect(await third).toBe('three');
+    expect(events).toEqual(['first:start', 'first:end', 'third:start']);
+
+    // Windows PATH delimiter & .exe discovery
+    const winBinDir = mkdtempSync(join(tmpdir(), 'summarizeit-winbin-'));
+    tempDirs.push(winBinDir);
+    const fakeExe = join(winBinDir, 'whisper-cli.exe');
+    writeFileSync(fakeExe, 'MZ');
+    expect(
+      resolveBinaryOnSystem(
+        'whisper-cli',
+        [],
+        { PATH: `C:\\missing;${winBinDir}` },
+        'win32',
+      ),
+    ).toBe(fakeExe);
+  });
+
+  it('downloads Whisper model atomically via .part -> .bin, supports mirror URLs, single-flight reuse, and cleans .part on cancel', async () => {
+    const { store, jobManager } = createTestEnv();
+    const modelsDir = mkdtempSync(join(tmpdir(), 'summarizeit-dl-models-'));
+    tempDirs.push(modelsDir);
+
+    const spec = getCatalogModelSpec('large-v3-turbo-q5_0')!;
+    expect(resolveModelDownloadUrl(spec, false)).toContain('huggingface.co');
+    expect(resolveModelDownloadUrl(spec, true)).toContain('hf-mirror.com');
+
+    let finishDownload!: () => void;
+    let downloadCalls = 0;
+    const downloadFn = async ({
+      destPartPath,
+      onProgress,
+      signal,
+    }: {
+      url: string;
+      destPartPath: string;
+      proxyUrl?: string;
+      signal?: AbortSignal;
+      onProgress?: (d: number, t: number) => void;
+    }) => {
+      downloadCalls += 1;
+      writeFileSync(destPartPath, 'partial-model-bytes');
+      onProgress?.(50, 100);
+      await new Promise<void>((resolvePromise, reject) => {
+        if (signal?.aborted) {
+          reject(new Error('模型下载已取消'));
+          return;
+        }
+        signal?.addEventListener('abort', () => reject(new Error('模型下载已取消')), {
+          once: true,
+        });
+        finishDownload = resolvePromise;
+      });
+    };
+
+    const res1 = await startModelDownloadJob({
+      modelId: 'small',
+      useMirror: true,
+      store,
+      jobManager,
+      modelsDir,
+      minValidBytes: 5,
+      downloadFn,
+    });
+    expect(res1.status).toBe(202);
+    const { job: job1 } = (await res1.json()) as { job: { id: string } };
+
+    // Single-flight: duplicate request for same modelId reuses job1
+    const resDup = await startModelDownloadJob({
+      modelId: 'small',
+      useMirror: true,
+      store,
+      jobManager,
+      modelsDir,
+      minValidBytes: 5,
+      downloadFn,
+    });
+    const { job: jobDup } = (await resDup.json()) as { job: { id: string } };
+    expect(jobDup.id).toBe(job1.id);
+    expect(downloadCalls).toBe(1);
+
+    finishDownload();
+    for (let i = 0; i < 20 && jobManager.getJob(job1.id)?.status !== 'completed'; i += 1) {
+      await new Promise((r) => setTimeout(r, 15));
+    }
+    expect(jobManager.getJob(job1.id)?.status).toBe('completed');
+    const finalModelPath = join(modelsDir, 'ggml-small.bin');
+    expect(existsSync(finalModelPath)).toBe(true);
+    expect(existsSync(`${finalModelPath}.part`)).toBe(false);
+    expect(store.getResolvedAsrModelPath()).toBe(finalModelPath);
+
+    // Cancelling an in-flight download removes .part cleanly
+    const resCancel = await startModelDownloadJob({
+      modelId: 'large-v3-turbo',
+      useMirror: false,
+      store,
+      jobManager,
+      modelsDir,
+      minValidBytes: 5,
+      downloadFn,
+    });
+    const { job: cancelJobSnap } = (await resCancel.json()) as { job: { id: string } };
+    await new Promise((r) => setTimeout(r, 20));
+    jobManager.cancelJob(cancelJobSnap.id);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(existsSync(join(modelsDir, 'ggml-large-v3-turbo.bin.part'))).toBe(false);
   });
 });

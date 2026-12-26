@@ -1,0 +1,241 @@
+{
+  "id": "demo-how-ai-learns",
+  "title": "How does artificial intelligence learn? - Briana Brownell",
+  "channel": "TED-Ed",
+  "thumbnailUrl": "https://i.ytimg.com/vi/0yCJMt9Mx9c/maxresdefault.jpg",
+  "chapters": [
+    {
+      "startSec": 0,
+      "endSec": 37,
+      "title": "The enigma of machine learning"
+    },
+    {
+      "startSec": 37,
+      "endSec": 64,
+      "title": "Types of machine learning"
+    },
+    {
+      "startSec": 64,
+      "endSec": 88,
+      "title": "Unsupervised learning"
+    },
+    {
+      "startSec": 88,
+      "endSec": 147,
+      "title": "Supervised learning"
+    },
+    {
+      "startSec": 147,
+      "endSec": 183,
+      "title": "Reinforcement learning"
+    },
+    {
+      "startSec": 183,
+      "endSec": 226,
+      "title": "Combining AI approaches"
+    },
+    {
+      "startSec": 226,
+      "endSec": 297,
+      "title": "AI challenges and the future"
+    }
+  ],
+  "sourceType": "youtube",
+  "sourceLabel": "YouTube",
+  "sourceUrl": "https://www.youtube.com/watch?v=0yCJMt9Mx9c",
+  "youtubeVideoId": "0yCJMt9Mx9c",
+  "language": "en",
+  "isTranslated": true,
+  "translatedCount": 26,
+  "timestampSource": "exact",
+  "durationSec": 297,
+  "lastPositionSec": 0,
+  "segmentCount": 26,
+  "createdAt": "2026-12-22T09:00:00.000Z",
+  "updatedAt": "2026-12-22T09:00:00.000Z",
+  "coverTone": "sage",
+  "segments": [
+    {
+      "id": "seg-1",
+      "startSec": 9.83,
+      "endSec": 20.04,
+      "text": "Today, artificial intelligence helps doctors diagnose patients, pilots fly commercial aircraft, and city planners predict traffic.",
+      "translatedText": "如今的人工智能可以帮助医生诊断病人，飞行员驾驶商业飞机，城市规划员预测交通。"
+    },
+    {
+      "id": "seg-2",
+      "startSec": 20.04,
+      "endSec": 27.04,
+      "text": "But no matter what these AIs are doing, the computer scientists who designed them likely don’t know exactly how they’re doing it.",
+      "translatedText": "但不论人工智能如何运作设计它们计算机科学家却可能不知道其具体运作方法。"
+    },
+    {
+      "id": "seg-3",
+      "startSec": 27.04,
+      "endSec": 36.87,
+      "text": "This is because artificial intelligence is often self-taught, working off a simple set of instructions to create a unique array of rules and strategies.",
+      "translatedText": "这是因为人工智能常有自学能力，它们会根据设定好的程序指令创造一套独特的规则和策略。"
+    },
+    {
+      "id": "seg-4",
+      "startSec": 36.87,
+      "endSec": 51.41,
+      "text": "So how exactly does a machine learn? There are many different ways to build self-teaching programs. But they all rely on the three basic types of machine learning: unsupervised learning, supervised learning, and reinforcement learning.",
+      "translatedText": "那么机器到底是如何自主学习的？创建自学程序的方法有很多种。但它们都依赖三种基础机器学习方法：无监督学习、监督学习，和强化学习。"
+    },
+    {
+      "id": "seg-5",
+      "startSec": 51.41,
+      "endSec": 60.83,
+      "text": "To see these in action, let’s imagine researchers are trying to pull information from a set of medical data containing thousands of patient profiles.",
+      "translatedText": "来看看它们的真实运作情况，先想象一下，研究员正尝试从一组包含了几千名患者的医疗资料中提取信息。"
+    },
+    {
+      "id": "seg-6",
+      "startSec": 61.37,
+      "endSec": 64.5,
+      "text": "First up, unsupervised learning.",
+      "translatedText": "首先，是无监督学习。"
+    },
+    {
+      "id": "seg-7",
+      "startSec": 64.5,
+      "endSec": 78.91,
+      "text": "This approach would be ideal for analyzing all the profiles to find general similarities and useful patterns. Maybe certain patients have similar disease presentations, or perhaps a treatment produces specific sets of side effects.",
+      "translatedText": "此方法适用于通过分析所有资料来获取大体的相似性和有用的模式。也许某些患者有类似的疾病表现，抑或治疗会产生特定的副作用。"
+    },
+    {
+      "id": "seg-8",
+      "startSec": 78.91,
+      "endSec": 88.7,
+      "text": "This broad pattern-seeking approach can be used to identify similarities between patient profiles and find emerging patterns, all without human guidance.",
+      "translatedText": "这种广泛的模式寻找方法可以用来识别患者档案之间的相似之处，并发现新出现的模式，所有这些都无需人类的指导。"
+    },
+    {
+      "id": "seg-9",
+      "startSec": 88.7,
+      "endSec": 97.29,
+      "text": "But let's imagine doctors are looking for something more specific. These physicians want to create an algorithm for diagnosing a particular condition.",
+      "translatedText": "但让我们想象一下医生在寻找更具体的东西。这些医生想要创建一种算法来诊断特定的疾病。"
+    },
+    {
+      "id": "seg-10",
+      "startSec": 97.29,
+      "endSec": 105.66,
+      "text": "They begin by collecting two sets of data— medical images and test results from both healthy patients and those diagnosed with the condition.",
+      "translatedText": "他们首先收集两组数据：健康患者和确诊患者的医学图像和测试结果。"
+    },
+    {
+      "id": "seg-11",
+      "startSec": 105.66,
+      "endSec": 113.75,
+      "text": "Then, they input this data into a program designed to identify features shared by the sick patients but not the healthy patients.",
+      "translatedText": "然后，他们将这些数据输入一个程序，该程序旨在识别患病患者而非健康患者共有的特征。"
+    },
+    {
+      "id": "seg-12",
+      "startSec": 113.75,
+      "endSec": 124.58,
+      "text": "Based on how frequently it sees certain features, the program will assign values to those features’ diagnostic significance, generating an algorithm for diagnosing future patients.",
+      "translatedText": "根据看到某些特征的频率，该程序将对这些特征的诊断意义赋值，生成一种用于诊断未来患者的算法。"
+    },
+    {
+      "id": "seg-13",
+      "startSec": 124.58,
+      "endSec": 137.37,
+      "text": "However, unlike unsupervised learning, doctors and computer scientists have an active role in what happens next. Doctors will make the final diagnosis and check the accuracy of the algorithm’s prediction.",
+      "translatedText": "然而，与无监督学习不同的是，医生和计算机科学家在接下来发生的事情中扮演着重要的角色。医生将做出最终诊断，并检查算法预测的准确性。"
+    },
+    {
+      "id": "seg-14",
+      "startSec": 137.87,
+      "endSec": 147.83,
+      "text": "Then computer scientists can use the updated datasets to adjust the program’s parameters and improve its accuracy. This hands-on approach is called supervised learning.",
+      "translatedText": "然后，计算机科学家可以使用更新的数据集来调整程序的参数，并提高其准确性。这种亲身实践的方法被称为监督学习。"
+    },
+    {
+      "id": "seg-15",
+      "startSec": 147.83,
+      "endSec": 162.37,
+      "text": "Now, let’s say these doctors want to design another algorithm to recommend treatment plans. Since these plans will be implemented in stages, and they may change depending on each individual's response to treatments, the doctors decide to use reinforcement learning.",
+      "translatedText": "现在，假设这些医生想设计另一种算法来推荐治疗方案。由于这些计划将分阶段实施，并可能根据每个人对治疗的反应而改变，医生决定使用强化学习。"
+    },
+    {
+      "id": "seg-16",
+      "startSec": 162.75,
+      "endSec": 170.5,
+      "text": "This program uses an iterative approach to gather feedback about which medications, dosages and treatments are most effective.",
+      "translatedText": "这个程序使用一种迭代的方法来收集关于哪种药物、关于哪种药物、剂量和治疗最有效的反馈。"
+    },
+    {
+      "id": "seg-17",
+      "startSec": 170.5,
+      "endSec": 183.12,
+      "text": "Then, it compares that data against each patient’s profile to create their unique, optimal treatment plan. As the treatments progress and the program receives more feedback, it can constantly update the plan for each patient.",
+      "translatedText": "然后，它将这些数据与每个患者的档案进行比较，以创建他们独特的、最佳的治疗方案。随着治疗的进展和程序收到更多的反馈，它可以不断更新每个患者的计划。"
+    },
+    {
+      "id": "seg-18",
+      "startSec": 183.12,
+      "endSec": 193.83,
+      "text": "None of these three techniques are inherently smarter than any other. While some require more or less human intervention, they all have their own strengths and weaknesses which makes them best suited for certain tasks.",
+      "translatedText": "这三种技术中没有哪一种天生就比其他的更聪明。虽然有些需要或多或少的人工干预，但它们都有自己的优缺点，这使它们最适合某些任务。"
+    },
+    {
+      "id": "seg-19",
+      "startSec": 194.33,
+      "endSec": 202.87,
+      "text": "However, by using them together, researchers can build complex AI systems, where individual programs can supervise and teach each other.",
+      "translatedText": "然而，通过将它们一起使用，研究人员可以构建复杂的人工智能系统，其中单个程序可以相互监督和指导。"
+    },
+    {
+      "id": "seg-20",
+      "startSec": 202.87,
+      "endSec": 211.54,
+      "text": "For example, when our unsupervised learning program finds groups of patients that are similar, it could send that data to a connected supervised learning program.",
+      "translatedText": "例如，当我们的非监督学习程序发现相似的患者群体时，它可以将这些数据发送到连接的监督学习程序。"
+    },
+    {
+      "id": "seg-21",
+      "startSec": 211.83,
+      "endSec": 223.7,
+      "text": "That program could then incorporate this information into its predictions. Or perhaps dozens of reinforcement learning programs might simulate potential patient outcomes to collect feedback about different treatment plans.",
+      "translatedText": "然后该程序将这些信息纳入其预测。或者，数十个强化学习项目可能会模拟潜在的患者结果，以收集关于不同治疗计划的反馈。"
+    },
+    {
+      "id": "seg-22",
+      "startSec": 223.7,
+      "endSec": 226.83,
+      "text": "There are numerous ways to create these machine-learning systems,",
+      "translatedText": "有许多方法可以创建这些机器学习系统，"
+    },
+    {
+      "id": "seg-23",
+      "startSec": 226.83,
+      "endSec": 241.83,
+      "text": "and perhaps the most promising models are those that mimic the relationship between neurons in the brain. These artificial neural networks can use millions of connections to tackle difficult tasks like image recognition, speech recognition, and even language translation.",
+      "translatedText": "而最有希望的模型可能是那些模拟大脑神经元之间关系的模型。这些人工神经网络可以使用数百万个连接来处理图像识别、语音识别甚至语言翻译等困难任务。"
+    },
+    {
+      "id": "seg-24",
+      "startSec": 241.83,
+      "endSec": 251.08,
+      "text": "However, the more self-directed these models become, the harder it is for computer scientists to determine how these self-taught algorithms arrive at their solution.",
+      "translatedText": "然而，这些模型越自我指导，计算机科学家就越难确定这些自学的算法是如何得到它们的解决方案的。"
+    },
+    {
+      "id": "seg-25",
+      "startSec": 251.08,
+      "endSec": 264.12,
+      "text": "Researchers are already looking at ways to make machine learning more transparent. But as AI becomes more involved in our everyday lives, these enigmatic decisions have increasingly large impacts on our work, health, and safety.",
+      "translatedText": "研究人员已经在寻找让机器学习更透明的方法。但随着人工智能越来越多地参与到我们的日常生活中，这些神秘的决定对我们的工作、健康和安全产生越来越大的影响。"
+    },
+    {
+      "id": "seg-26",
+      "startSec": 264.12,
+      "endSec": 274.29,
+      "text": "So as machines continue learning to investigate, negotiate and communicate, we must also consider how to teach them to teach each other to operate ethically.",
+      "translatedText": "因此，在机器继续学习调查、谈判和沟通的同时，我们也必须考虑如何教它们彼此如何合乎道德地操作。"
+    }
+  ]
+}

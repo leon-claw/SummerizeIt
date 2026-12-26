@@ -1,0 +1,12 @@
+node_modules
+.next
+.next-verify
+data
+design-reference
+graphify-out
+.codex
+.git
+.pnpm-store
+*.log
+.env
+.env.local

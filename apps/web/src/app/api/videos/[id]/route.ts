@@ -1,4 +1,4 @@
-import { getLibraryStore } from '../../../../server/runtime';
+import { getLibraryStore, guardDemoModeWrite } from '../../../../server/runtime';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,6 +19,9 @@ export async function DELETE(
   _request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
+  const blocked = guardDemoModeWrite();
+  if (blocked) return blocked;
+
   const { id } = await context.params;
   const deleted = getLibraryStore().deleteVideo(id);
   if (!deleted) {

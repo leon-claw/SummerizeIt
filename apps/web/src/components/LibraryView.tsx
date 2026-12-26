@@ -1,15 +1,27 @@
 'use client';
 
-import { BookMarked, Languages, Loader2, Search, Trash2, X } from 'lucide-react';
+import {
+  BookMarked,
+  ExternalLink,
+  Languages,
+  Loader2,
+  Search,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { formatTime, type JobErrorCode, type JobSnapshot, type VideoSummary } from '@summarizeit/shared';
 import { formatRelativeTime } from '../utils/formatRelativeTime';
 import { ImportBar } from './ImportBar';
+import { REPO_GITHUB_URL } from './TopBar';
 
 interface LibraryViewProps {
   videos: VideoSummary[];
+  demoMode?: boolean;
   isLoadingList: boolean;
+  isSeedingDemo?: boolean;
   activeJob: JobSnapshot | null;
   errorMessage: string | null;
   errorCode?: JobErrorCode | null;
@@ -24,6 +36,7 @@ interface LibraryViewProps {
   onDismissError: () => void;
   onDismissNotice?: () => void;
   onOpenSettings?: () => void;
+  onSeedDemo?: () => void;
 }
 
 type SourceFilter = 'all' | 'youtube' | 'bilibili' | 'local';
@@ -127,7 +140,9 @@ function VideoCoverThumbnail({ video }: { video: VideoSummary }) {
 
 export function LibraryView({
   videos,
+  demoMode = false,
   isLoadingList,
+  isSeedingDemo = false,
   activeJob,
   errorMessage,
   errorCode,
@@ -142,6 +157,7 @@ export function LibraryView({
   onDismissError,
   onDismissNotice,
   onOpenSettings,
+  onSeedDemo,
 }: LibraryViewProps) {
   const [query, setQuery] = useState('');
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
@@ -150,9 +166,11 @@ export function LibraryView({
   const filteredVideos = useMemo(() => {
     const q = query.trim().toLowerCase();
     return videos.filter((v) => {
-      if (sourceFilter === 'youtube' && v.sourceType !== 'youtube') return false;
-      if (sourceFilter === 'bilibili' && v.sourceType !== 'bilibili') return false;
-      if (sourceFilter === 'local' && v.sourceType !== 'local') return false;
+      if (!demoMode) {
+        if (sourceFilter === 'youtube' && v.sourceType !== 'youtube') return false;
+        if (sourceFilter === 'bilibili' && v.sourceType !== 'bilibili') return false;
+        if (sourceFilter === 'local' && v.sourceType !== 'local') return false;
+      }
       if (!q) return true;
       return (
         v.title.toLowerCase().includes(q) ||
@@ -160,23 +178,48 @@ export function LibraryView({
         (v.channel?.toLowerCase().includes(q) ?? false)
       );
     });
-  }, [videos, query, sourceFilter]);
+  }, [videos, query, sourceFilter, demoMode]);
 
   return (
     <main className="mx-auto max-w-[860px] px-5 pt-10 pb-20 sm:px-6">
-      <ImportBar
-        activeJob={activeJob}
-        errorMessage={errorMessage}
-        errorCode={errorCode}
-        asrReady={asrReady}
-        inputFocusSignal={inputFocusSignal}
-        onSubmitUrl={onSubmitUrl}
-        onSubmitLocalFile={onSubmitLocalFile}
-        onCancelJob={onCancelJob}
-        onRetryError={onRetryError}
-        onDismissError={onDismissError}
-        onOpenSettings={onOpenSettings}
-      />
+      {demoMode ? (
+        <section
+          aria-label="在线演示说明"
+          className="flex flex-col justify-between gap-4 rounded-lg border border-[#E6D9C5] bg-[#FBF6EC] px-5 py-4 sm:flex-row sm:items-center"
+        >
+          <div className="min-w-0 space-y-1">
+            <h2 className="font-editorial text-[17px] font-medium text-[#1F1D1A]">
+              在线精读演示
+            </h2>
+            <p className="text-[13px] leading-relaxed text-[#645E55]">
+              下方内置已完成提取与中英双语翻译的精选视频，可直接体验章节定位、点击同步、双语切换、搜索与导出；本地自部署可解锁任意 YouTube / B站与纯视频离线语音识别。
+            </p>
+          </div>
+          <a
+            href={REPO_GITHUB_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md bg-[#A65D37] px-3.5 py-2 text-[12.5px] font-medium text-[#FAF8F4] transition-colors hover:bg-[#8E4E2D]"
+          >
+            <span>GitHub 本地部署</span>
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </section>
+      ) : (
+        <ImportBar
+          activeJob={activeJob}
+          errorMessage={errorMessage}
+          errorCode={errorCode}
+          asrReady={asrReady}
+          inputFocusSignal={inputFocusSignal}
+          onSubmitUrl={onSubmitUrl}
+          onSubmitLocalFile={onSubmitLocalFile}
+          onCancelJob={onCancelJob}
+          onRetryError={onRetryError}
+          onDismissError={onDismissError}
+          onOpenSettings={onOpenSettings}
+        />
+      )}
 
       {noticeMessage && (
         <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-[#E6D9C5] bg-[#FBF6EC] px-4 py-2.5 text-[13px] text-[#7A4B24]">
@@ -205,43 +248,60 @@ export function LibraryView({
           <p className="font-editorial mt-3 text-[18px] text-[#645E55]">
             暂无阅读记录
           </p>
+          {!demoMode && onSeedDemo && (
+            <button
+              type="button"
+              disabled={isSeedingDemo}
+              onClick={onSeedDemo}
+              className="mt-5 inline-flex items-center gap-1.5 rounded-md border border-[#E6E0D5] bg-[#FFFFFF] px-3.5 py-2 text-[13px] font-medium text-[#1F1D1A] transition-colors hover:border-[#A65D37] hover:text-[#A65D37] disabled:opacity-60"
+            >
+              {isSeedingDemo ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#A65D37]" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5 text-[#A65D37]" />
+              )}
+              <span>{isSeedingDemo ? '正在加载示例…' : '加载内置示例视频体验'}</span>
+            </button>
+          )}
         </div>
       ) : (
-        <section className="mt-10" aria-label="历史记录">
+        <section className="mt-10" aria-label={demoMode ? '内置示例' : '历史记录'}>
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6E0D5] pb-3">
             <div className="flex items-center gap-4">
               <div className="flex items-baseline gap-2">
                 <h2 className="text-[13px] font-medium tracking-wide text-[#645E55]">
-                  历史记录
+                  {demoMode ? '内置示例' : '历史记录'}
                 </h2>
                 <span className="font-tabular text-[12px] text-[#968E82]">
                   {filteredVideos.length}
                 </span>
               </div>
 
-              <div className="inline-flex items-center gap-1">
-                {(
-                  [
-                    { id: 'all', label: '全部' },
-                    { id: 'youtube', label: 'YouTube' },
-                    { id: 'bilibili', label: 'B站' },
-                    { id: 'local', label: '本地' },
-                  ] as const
-                ).map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setSourceFilter(tab.id)}
-                    className={`rounded px-2 py-0.5 text-[12px] transition-colors ${
-                      sourceFilter === tab.id
-                        ? 'bg-[#F3EFE7] font-medium text-[#1F1D1A]'
-                        : 'text-[#968E82] hover:text-[#645E55]'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
+              {!demoMode && (
+                <div className="inline-flex items-center gap-1">
+                  {(
+                    [
+                      { id: 'all', label: '全部' },
+                      { id: 'youtube', label: 'YouTube' },
+                      { id: 'bilibili', label: 'B站' },
+                      { id: 'local', label: '本地' },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setSourceFilter(tab.id)}
+                      className={`rounded px-2 py-0.5 text-[12px] transition-colors ${
+                        sourceFilter === tab.id
+                          ? 'bg-[#F3EFE7] font-medium text-[#1F1D1A]'
+                          : 'text-[#968E82] hover:text-[#645E55]'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="flex items-center gap-1.5 border-b border-transparent pb-0.5 focus-within:border-[#A65D37]">
@@ -309,10 +369,14 @@ export function LibraryView({
                               <span className="font-tabular">{chapterCount} 章节</span>
                             </>
                           )}
-                          <span aria-hidden="true" className="text-[#C5BCA9]">
-                            ·
-                          </span>
-                          <span>{formatRelativeTime(video.updatedAt)}</span>
+                          {!demoMode && (
+                            <>
+                              <span aria-hidden="true" className="text-[#C5BCA9]">
+                                ·
+                              </span>
+                              <span>{formatRelativeTime(video.updatedAt)}</span>
+                            </>
+                          )}
                           <span aria-hidden="true" className="text-[#C5BCA9]">
                             ·
                           </span>
@@ -333,38 +397,40 @@ export function LibraryView({
                       </div>
                     </Link>
 
-                    <div className="shrink-0 pl-1">
-                      {isConfirming ? (
-                        <div className="flex items-center gap-1.5">
+                    {!demoMode && (
+                      <div className="shrink-0 pl-1">
+                        {isConfirming ? (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setConfirmDeleteId(null);
+                                onDeleteVideo(video.id);
+                              }}
+                              className="rounded bg-[#9F3A32] px-2 py-1 text-[11px] font-medium text-[#FAF8F4] transition-colors hover:bg-[#822E27]"
+                            >
+                              确认删除
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="rounded px-2 py-1 text-[11px] text-[#645E55] hover:bg-[#F3EFE7]"
+                            >
+                              取消
+                            </button>
+                          </div>
+                        ) : (
                           <button
                             type="button"
-                            onClick={() => {
-                              setConfirmDeleteId(null);
-                              onDeleteVideo(video.id);
-                            }}
-                            className="rounded bg-[#9F3A32] px-2 py-1 text-[11px] font-medium text-[#FAF8F4] transition-colors hover:bg-[#822E27]"
+                            aria-label={`删除 ${video.title}`}
+                            onClick={() => setConfirmDeleteId(video.id)}
+                            className="rounded p-2 text-[#968E82] opacity-0 transition-all group-hover:opacity-100 hover:bg-[#E6E0D5]/60 hover:text-[#9F3A32] focus:opacity-100"
                           >
-                            确认删除
+                            <Trash2 className="h-4 w-4" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(null)}
-                            className="rounded px-2 py-1 text-[11px] text-[#645E55] hover:bg-[#F3EFE7]"
-                          >
-                            取消
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          aria-label={`删除 ${video.title}`}
-                          onClick={() => setConfirmDeleteId(video.id)}
-                          className="rounded p-2 text-[#968E82] opacity-0 transition-all group-hover:opacity-100 hover:bg-[#E6E0D5]/60 hover:text-[#9F3A32] focus:opacity-100"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      )}
-                    </div>
+                        )}
+                      </div>
+                    )}
                   </li>
                 );
               })}

@@ -39,6 +39,8 @@ export class JobManager {
         | 'videoId'
         | 'translatedCount'
         | 'totalCount'
+        | 'downloadedMb'
+        | 'totalMb'
       >
     >,
   ): JobSnapshot | null {

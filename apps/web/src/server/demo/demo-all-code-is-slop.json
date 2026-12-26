@@ -1,0 +1,607 @@
+{
+  "id": "demo-all-code-is-slop",
+  "title": "【中英字幕】所有代码都是垃圾（除了我的）All Code Is Slop (Except Mine) – Lauren Tan",
+  "channel": "luckySnail",
+  "thumbnailUrl": "https://i.ytimg.com/vi/dP3ntiRf7YI/maxresdefault.jpg",
+  "chapters": [
+    {
+      "startSec": 0,
+      "endSec": 148,
+      "title": "Trust in agent workflows"
+    },
+    {
+      "startSec": 148,
+      "endSec": 324,
+      "title": "The inverse pyramid model"
+    },
+    {
+      "startSec": 324,
+      "endSec": 606,
+      "title": "Implementing architectural constraints"
+    },
+    {
+      "startSec": 606,
+      "endSec": 738,
+      "title": "Scaling through verification"
+    },
+    {
+      "startSec": 738,
+      "endSec": 829,
+      "title": "The golden age of testing"
+    },
+    {
+      "startSec": 829,
+      "endSec": 1064,
+      "title": "Scaling velocity and quality"
+    }
+  ],
+  "sourceType": "youtube",
+  "sourceLabel": "YouTube",
+  "sourceUrl": "https://www.youtube.com/watch?v=dP3ntiRf7YI",
+  "youtubeVideoId": "dP3ntiRf7YI",
+  "language": "en",
+  "isTranslated": true,
+  "translatedCount": 79,
+  "timestampSource": "exact",
+  "durationSec": 1064,
+  "lastPositionSec": 0,
+  "segmentCount": 79,
+  "createdAt": "2026-12-20T09:00:00.000Z",
+  "updatedAt": "2026-12-20T09:00:00.000Z",
+  "coverTone": "ochre",
+  "segments": [
+    {
+      "id": "seg-1",
+      "startSec": 4.5,
+      "endSec": 16.6,
+      "text": "Hello everyone. Don't know if you can see my slides, but uh my name is Potato, also known as Lauren. And I'm very excited to chat with all of you today.",
+      "translatedText": "大家好。不知道你们能不能看到我的幻灯片，呃，我叫Potato，也叫Lauren。今天非常高兴能和大家交流。"
+    },
+    {
+      "id": "seg-2",
+      "startSec": 15.2,
+      "endSec": 21.67,
+      "text": "Maybe we can get a big round of applause for our tech team helping me with my laptop. [applause]",
+      "translatedText": "也许我们可以为帮我处理笔记本电脑的技术团队热烈鼓掌。[掌声]"
+    },
+    {
+      "id": "seg-3",
+      "startSec": 36.8,
+      "endSec": 48.8,
+      "text": "Uh there you go. All right. Um so again I'm my name is Potato. Uh I work on Grokbot at SpaceX SSI.",
+      "translatedText": "呃，好了。好的。呃，再说一次，我叫Potato。呃，我在SpaceX SSI从事Grokbot的工作。"
+    },
+    {
+      "id": "seg-4",
+      "startSec": 47.3,
+      "endSec": 57.5,
+      "text": "And can I just get a quick show of hands? How many of you have ever looked at code that somebody else wrote and you thought that's all slop?",
+      "translatedText": "我能快速请大家举个手吗？你们中有多少人曾经看过别人写的代码，然后心想这全是垃圾？"
+    },
+    {
+      "id": "seg-5",
+      "startSec": 57.8,
+      "endSec": 76.6,
+      "text": "Well, I have too. But today I'm going to convince you that you can turn that slop into gold. Uh and so I did something crazy last month and I shipped 3,000 pull requests to production.",
+      "translatedText": "嗯，我也一样。但今天我要说服你们，你们可以把那些垃圾变成黄金。呃，所以我上个月做了一件疯狂的事，我向生产环境提交了3000个拉取请求。"
+    },
+    {
+      "id": "seg-6",
+      "startSec": 74.5,
+      "endSec": 92.4,
+      "text": "Now before Agents, we never really cared about volume uh except for the outliers. And at my previous company, we called these people coding machines. People like Bret Taylor who famously rewrote all of Google Maps uh in a weekend.",
+      "translatedText": "在有智能体之前，我们其实并不太在意数量，呃，除了那些极端个例。在我之前的公司，我们称这些人为编程机器。比如Bret Taylor，他 famously 在一个周末重写了整个Google Maps。呃。"
+    },
+    {
+      "id": "seg-7",
+      "startSec": 89.6,
+      "endSec": 111.2,
+      "text": "Just an insanely productive engineer. Uh and well with Agents, anyone can now be a coding machine. And my thesis is that the job of the software engineer, the meta of being a software engineer is figuring out how to maintain or even improve the quality of your code while massively increasing your productivity.",
+      "translatedText": "简直是一个生产力高得离谱的工程师。呃，而有了智能体，现在任何人都能成为编程机器。我的论点是，软件工程师的工作，作为软件工程师的元层面，就是弄清楚如何在大幅提高生产力的同时，保持甚至提升代码质量。"
+    },
+    {
+      "id": "seg-8",
+      "startSec": 109.8,
+      "endSec": 121.69,
+      "text": "To get there, some people like to call this a software factory. Uh but I like to keep it simple and I think of it as all about trust.",
+      "translatedText": "为了实现这一点，有些人喜欢把这叫做软件工厂。呃，但我喜欢保持简单，我认为这完全关乎信任。"
+    },
+    {
+      "id": "seg-9",
+      "startSec": 119,
+      "endSec": 139.79,
+      "text": "Not blind trust, but in your agent's environment so you can trust that your agents are going to do the right thing. Now, it takes quite a lot of effort to get there, um and it took me six months to get to a point where I could ship thousands of pull requests, a lot of them in my sleep,",
+      "translatedText": "不是盲目的信任，而是对你智能体环境的信任，这样你才能相信你的智能体会做正确的事。现在，要达到这一点需要付出相当大的努力，呃，我花了六个月才达到能够提交数千个拉取请求的程度，其中很多是在我睡觉时完成的，"
+    },
+    {
+      "id": "seg-10",
+      "startSec": 137.59,
+      "endSec": 149.09,
+      "text": "but it's certainly possible and it will take you much less time than I did. So let's start by talking about how we move from a low trust environment to a high trust one.",
+      "translatedText": "但这当然是可能的，而且你会比我花少得多的时间。那么，让我们先谈谈如何从低信任环境过渡到高信任环境。"
+    },
+    {
+      "id": "seg-11",
+      "startSec": 149.39,
+      "endSec": 172.29,
+      "text": "So this inverse pyramid is how I think about where to spend time on your agent's environment. The first two layers are deterministic, so using your code itself. So things like good API design, architecture, refactoring, or using lint rules, type systems, compilers, or you know different kinds of testing.",
+      "translatedText": "所以这个倒金字塔是我思考如何为智能体的环境分配时间的方式。前两层是确定性的，也就是利用你的代码本身。比如良好的 API 设计、架构、重构，或者使用 lint 规则、类型系统、编译器，或者各种测试。"
+    },
+    {
+      "id": "seg-12",
+      "startSec": 170.39,
+      "endSec": 181.19,
+      "text": "And you can use both of these layers together to constrain what agents can do and force them to do the right thing by default.",
+      "translatedText": "你可以把这两层结合起来，约束智能体能做什么，并迫使它们默认就做正确的事。"
+    },
+    {
+      "id": "seg-13",
+      "startSec": 178.89,
+      "endSec": 196.79,
+      "text": "Verification, both runtime and formal, are great tools to layer on to find bugs and check properties and the invariance in your system that you want to hold true and also help you check whether or not the agent understood your goals and your intent.",
+      "translatedText": "验证，无论是运行时验证还是形式化验证，都是很好的叠加工具，可以用来发现缺陷、检查系统中的属性和你希望始终成立的不变性，还能帮你检查智能体是否理解了你的目标和意图。"
+    },
+    {
+      "id": "seg-14",
+      "startSec": 195.09,
+      "endSec": 207.29,
+      "text": "And then finally you want to layer with a little bit of pros, so things like rules, skills, agents.md, things that require judgment.",
+      "translatedText": "最后，你还需要叠加一点提示词，比如规则、技能、agents.md，这些需要判断力的东西。"
+    },
+    {
+      "id": "seg-15",
+      "startSec": 205.49,
+      "endSec": 219.89,
+      "text": "But let's start with your codebase. Agents generate their outputs based on their inputs and so the the quality of the input really matters and it just so happens that your codebase is one of the largest inputs.",
+      "translatedText": "但让我们从你的代码库开始。智能体根据输入生成输出，所以输入的质量非常重要，而恰好你的代码库就是最大的输入之一。"
+    },
+    {
+      "id": "seg-16",
+      "startSec": 218.59,
+      "endSec": 235.39,
+      "text": "So whenever you're correcting your agent, think about how you can make that a deterministic check instead of adding another line to your rules or your agents.md, because it's far more reproducible when it's in code and it lets you trust it more.",
+      "translatedText": "所以每当你纠正智能体时，想一想如何把它变成确定性的检查，而不是在规则或 agents.md 里再加一行，因为写在代码里可复现性要高得多，也能让你更信任它。"
+    },
+    {
+      "id": "seg-17",
+      "startSec": 233.49,
+      "endSec": 253.89,
+      "text": "And the analogy that I like to use is that your codebase is kind of like a garden. You know, code used to arrive a few pull requests at a time and uh I remember going into work in 2024 and reviewing the three pull requests that my colleagues wrote, colleagues wrote.",
+      "translatedText": "我喜欢用的类比是，你的代码库有点像一座花园。你知道，过去代码是一次来几个拉取请求，我记得 2024 年去上班时，审阅同事们写的三个拉取请求。"
+    },
+    {
+      "id": "seg-18",
+      "startSec": 250.29,
+      "endSec": 272.39,
+      "text": "And today the number is more like 300. So uh you know every engineer is now a team of hundreds or even thousands of agents and code is arriving so rapidly that it almost feels like a continuous stream and it almost feels organic like a living thing.",
+      "translatedText": "而今天的数量更像是 300 个。所以你知道，现在每位工程师都带着一支由数百甚至数千个智能体组成的团队，代码涌入得如此之快，几乎感觉像是一条连续的溪流，几乎感觉像是有机的、活的东西。"
+    },
+    {
+      "id": "seg-19",
+      "startSec": 269.49,
+      "endSec": 285.69,
+      "text": "And in this analogy your codebase, the constraints that you impose, the guardrails that you put up are the concrete foundations that the new code that your agents write grow around just like uh the building in this picture.",
+      "translatedText": "在这个类比中，你的代码库、你施加的约束、你设置的护栏，就是坚实的地基，智能体写出的新代码围绕它们生长，就像这张图片里的建筑一样。"
+    },
+    {
+      "id": "seg-20",
+      "startSec": 284.19,
+      "endSec": 304.59,
+      "text": "And so in many ways the job of being a software engineer is kind of becoming like gardening. Because code is the biggest input for agents it means that any workarounds um anti-patterns, deprecated code, tech debt it's now likely to be just copied by the next agent since it looks like",
+      "translatedText": "所以在很多方面，软件工程师的工作正变得有点像园艺。因为代码是智能体最大的输入，这意味着任何变通方案、反模式、已弃用的代码、技术债，现在都很可能被下一个智能体直接照抄，因为它看起来像"
+    },
+    {
+      "id": "seg-21",
+      "startSec": 303.39,
+      "endSec": 315.29,
+      "text": "the established pattern in your codebase. And uh it's like you have some weeds or pests growing in your garden and then they spread everywhere before you know it.",
+      "translatedText": "你代码库中已经确立的模式。而且这就像你的花园里长出了一些杂草或害虫，然后在你意识到之前，它们就已经蔓延得到处都是了。"
+    },
+    {
+      "id": "seg-22",
+      "startSec": 317.19,
+      "endSec": 325.09,
+      "text": "So you want to make your codebase as pristine as possible so that agents are always copying the good stuff.",
+      "translatedText": "所以你要让你的代码库尽可能保持纯净，这样智能体就总是会复制好的东西。"
+    },
+    {
+      "id": "seg-23",
+      "startSec": 324.29,
+      "endSec": 335.29,
+      "text": "All right let's look at some real examples. Uh so Dune is a client framework that we created for Grokbot to implement this idea for organic architecture.",
+      "translatedText": "好，我们来看一些真实的例子。Dune 是我们为 Grokbot 创建的客户端框架，用来实现这种有机架构的理念。"
+    },
+    {
+      "id": "seg-24",
+      "startSec": 334.19,
+      "endSec": 343.39,
+      "text": "It's not really that interesting technically. Uh you can kind of think of Dune as um kind of like Next.js for electron apps.",
+      "translatedText": "从技术上讲，它其实并没有那么有趣。你可以把 Dune 大致想象成 Electron 应用版的 Next.js。"
+    },
+    {
+      "id": "seg-25",
+      "startSec": 341.89,
+      "endSec": 354.99,
+      "text": "But the interesting part of Dune is that it has a lot of constraints and lint rules that we've encoded uh a lot of the lessons that we've learned building desktop applications.",
+      "translatedText": "但 Dune 有趣的地方在于，它有很多约束和 lint 规则，我们把在构建桌面应用过程中学到的许多经验都编码进去了。"
+    },
+    {
+      "id": "seg-26",
+      "startSec": 352.69,
+      "endSec": 372.1,
+      "text": "And one such lesson is that anything that requires nuance to use well often leads to slop. Uh you know your classic example is uh you know use effect in React, right? It has its use cases, uh but it's often misused. You know, some people joke that you need a PhD to use use effect.",
+      "translatedText": "其中一个经验就是：任何需要细致拿捏才能用好东西，往往会导致劣质代码。你知道，经典的例子就是 React 里的 useEffect，对吧？它确实有适用的场景，但经常被误用。有人开玩笑说，要用好 useEffect 得有个博士学位。"
+    },
+    {
+      "id": "seg-27",
+      "startSec": 371.19,
+      "endSec": 390.6,
+      "text": "Um and in other words, it really requires a lot of nuance to use well. And agents are not good at using it. Um so our solution has been to just ban it in product code. And it's really only allowed in some places inside of APIs.",
+      "translatedText": "换句话说，它确实需要很多细致的拿捏才能用好，而智能体并不擅长使用它。所以我们的解决方案就是直接在产品代码中禁用它，只允许在 API 内部的某些地方使用。"
+    },
+    {
+      "id": "seg-28",
+      "startSec": 388.5,
+      "endSec": 398.39,
+      "text": "And effectively, this problem has now been categorically eliminated and we never need to catch that during code review again.",
+      "translatedText": "实际上，这个问题现在已经被彻底消除了，我们再也不用在代码审查时去抓这个问题了。"
+    },
+    {
+      "id": "seg-29",
+      "startSec": 396.89,
+      "endSec": 416.8,
+      "text": "Another interesting pattern that we use is context through directory structure. Uh so one anti-pattern that we saw with Cursor, which is an Electron app, is that agents would often import main thread code into the renderer thread, which would cause long tasks and jank.",
+      "translatedText": "我们采用的另一个有趣的模式是通过目录结构来提供上下文。我们在 Cursor（一个 Electron 应用）中看到的一个反模式是，智能体经常会把主线程代码导入到渲染线程中，这会导致长任务和卡顿。"
+    },
+    {
+      "id": "seg-30",
+      "startSec": 414.1,
+      "endSec": 427.6,
+      "text": "So in uh Gropot and in Dune apps, we've made this very very conventional. Uh we have these two top-level directories literally called Electron Renderer and Electron Main.",
+      "translatedText": "所以在 Gropot 和 Dune 应用中，我们把这一点做得非常非常约定俗成。我们有两个顶层目录，字面上就叫 Electron Renderer 和 Electron Main。"
+    },
+    {
+      "id": "seg-31",
+      "startSec": 424.5,
+      "endSec": 442.6,
+      "text": "And imports between them are forbidden or banned by our dependency graph analyzer and some linters. And again, you know, these are simple linters to set up, but it means one less thing that we need to review and think about uh you know, during code review.",
+      "translatedText": "而且它们之间的导入被我们的依赖图分析器和一些 linter 禁止或封禁。再说，你知道，这些都是很容易配置的简单 linter，但这意味着在代码审查期间，我们少了一件需要审查和思考的事情。"
+    },
+    {
+      "id": "seg-32",
+      "startSec": 442.89,
+      "endSec": 463.69,
+      "text": "And then one more surprising thing that I've seen is agents using markdown. So things like documentation, uh code comments, rules or skills. And they use this as a place to write down their justifications for not doing the right thing. Or I don't if you've ever seen this, but they'll over-rotate on some",
+      "translatedText": "然后我见过的另一个令人惊讶的事情是，智能体会使用 markdown。比如文档、代码注释、规则或技能。它们把这当作一个地方，写下自己不做正确事情的理由。或者我不知道你有没有见过这种情况，但它们会过度执着于某个"
+    },
+    {
+      "id": "seg-33",
+      "startSec": 461.6,
+      "endSec": 473.69,
+      "text": "small correction that you made and they treat it like a hard rule that can never be broken ever again. And here's another example from Cursor.",
+      "translatedText": "你做过的小修正，然后把它当成一条永远不能再被打破的硬性规则。这里还有一个来自 Cursor 的例子。"
+    },
+    {
+      "id": "seg-34",
+      "startSec": 471.1,
+      "endSec": 492.7,
+      "text": "So agents really loved using imperative timers. So things like set timeout, request animation frame, request idle callback. And they were using these as quick fixes because they were really patching over an architecture clash between uh uh Code's imperative style and React's declarative style.",
+      "translatedText": "所以智能体非常喜欢使用命令式定时器。比如 setTimeout、requestAnimationFrame、requestIdleCallback。它们把这些当作快速修复手段，因为它们实际上是在修补 Code 的命令式风格与 React 的声明式风格之间的架构冲突。"
+    },
+    {
+      "id": "seg-35",
+      "startSec": 490.4,
+      "endSec": 509.7,
+      "text": "So, our choice of architecture actually made both the client and the agent performance much worse. And if you've ever done any performance work in JavaScript, you'll know that when you have tons of timers being rapidly created and destroyed, causes a lot of uh major garbage collection,",
+      "translatedText": "所以，我们的架构选择实际上让客户端和智能体的性能都变得更差了。如果你做过任何 JavaScript 性能方面的工作，你就会知道，当大量定时器被快速创建和销毁时，会导致大量的重大垃圾回收，"
+    },
+    {
+      "id": "seg-36",
+      "startSec": 506.8,
+      "endSec": 520.5,
+      "text": "which causes a lot of lag and junk. Uh but the worst part is that agents wrote a lot of code comments like you can see in red here, explaining why this quick fix was justified.",
+      "translatedText": "这会导致大量卡顿和抖动。但最糟糕的是，智能体写了很多代码注释，就像你在这里看到的红色部分，解释为什么这个快速修复是合理的。"
+    },
+    {
+      "id": "seg-37",
+      "startSec": 518.3,
+      "endSec": 539.3,
+      "text": "And before you know it, we had timers spreading everywhere and the you know the performance of the app really suffered. Now in Graph Bot, uh we learned our lesson there and we decided to just ban 99% of comments uh because they go stale easily. Uh you know humans just really don't bother",
+      "translatedText": "不知不觉中，定时器就蔓延到了各处，应用的性能真的受到了严重影响。现在在 Graph Bot 中，我们吸取了教训，决定直接禁止 99% 的注释，因为它们很容易过时。你知道，人类根本懒得"
+    },
+    {
+      "id": "seg-38",
+      "startSec": 537.2,
+      "endSec": 549.1,
+      "text": "reading the comment slop anyway. And again, it gives an agent the an escape patch to justify not doing the right thing because it's hard.",
+      "translatedText": "去读那些注释垃圾。而且，这又给了智能体一条逃生路径，让它有理由不去做正确的事情，因为那很难。"
+    },
+    {
+      "id": "seg-39",
+      "startSec": 547.6,
+      "endSec": 562.1,
+      "text": "Um and the worst part about comments though is that they're not enforceable. So, what seems well-intentioned, you know like I'm going to tell the the next agent not to do something, never ends up actually being anything that you can trust.",
+      "translatedText": "嗯，注释最糟糕的地方在于它们是不可强制执行的。所以，那些看起来出于好意的东西，比如我要告诉下一个智能体不要做某件事，最终从来都不是你能真正信任的东西。"
+    },
+    {
+      "id": "seg-40",
+      "startSec": 560.7,
+      "endSec": 578.3,
+      "text": "So, in Graph Bot and Dune and in Dune, uh we now have lint rules that give uh good and very helpful error messages telling the agent to fix the root cause, the real problem, uh rather than just patch around it.",
+      "translatedText": "所以，在 Graph Bot 和 Dune 中，我们现在有了 lint 规则，能给出很好且非常有帮助的错误信息，告诉智能体去修复根本原因、真正的问题，而不是仅仅在周围打补丁。"
+    },
+    {
+      "id": "seg-41",
+      "startSec": 576.8,
+      "endSec": 592.2,
+      "text": "And so our general principle is that every time we correct our agents, it turned into one of these deterministic checks, or we think about how to categorically eliminate that problem into code through better API design, through better uh architecture.",
+      "translatedText": "因此，我们的总体原则是：每当我们纠正智能体时，都会把它转化为这类确定性检查，或者思考如何通过更好的 API 设计、更好的架构，从代码层面彻底消除这个问题。"
+    },
+    {
+      "id": "seg-42",
+      "startSec": 589.9,
+      "endSec": 602.7,
+      "text": "And if you do this enough times, you'll find that you have just less things to look out for in code review. And at some point, you'll realize there's there's nothing left to review.",
+      "translatedText": "如果你这样做足够多次，你会发现代码审查时需要留意的东西越来越少。到了某个时候，你会意识到已经没有什么可审查的了。"
+    },
+    {
+      "id": "seg-43",
+      "startSec": 600.5,
+      "endSec": 606.6,
+      "text": "And you can just let agents merge their most of their own pull requests.",
+      "translatedText": "然后你就可以直接让智能体合并它们自己的大部分拉取请求。"
+    },
+    {
+      "id": "seg-44",
+      "startSec": 607,
+      "endSec": 618.7,
+      "text": "All right. Uh moving on, verification is also a really big part of how we make our agent more autonomous and also increase our confidence and trust in their work.",
+      "translatedText": "好。接下来，验证也是我们让智能体更加自主、同时增强对其工作信心和信任的重要一环。"
+    },
+    {
+      "id": "seg-45",
+      "startSec": 616.8,
+      "endSec": 630.5,
+      "text": "And our code review process has now really shrunk into looking at verification artifacts instead. So things like videos, screenshots, diagrams, formal verification.",
+      "translatedText": "而我们的代码审查流程现在实际上已经缩减为查看验证产物了。比如视频、截图、图表、形式化验证等。"
+    },
+    {
+      "id": "seg-46",
+      "startSec": 628.4,
+      "endSec": 645.1,
+      "text": "And the most basic example of this is runtime verification, which is just a fancy way of saying giving your agent a way to run the code for itself and use debugging tools that, you know, human developers use as well, like the Chrome DevTools protocol.",
+      "translatedText": "最基本的例子就是运行时验证，说白了就是给你的智能体一种自行运行代码的方式，并使用人类开发者同样会用的调试工具，比如 Chrome DevTools 协议。"
+    },
+    {
+      "id": "seg-47",
+      "startSec": 643.1,
+      "endSec": 661.3,
+      "text": "In our runtime verification skills, we have this thing that we call a feature map. And that's basically kind of like a site map of all of the features that are available in your application from the user's point of view. And so with this, agents don't need to guess when you say, you know, the thingy in the left",
+      "translatedText": "在我们的运行时验证技能中，有一个我们称之为功能地图的东西。它基本上就像是应用所有功能的站点地图，从用户视角出发。有了它，当你说“左边那个东西”时，智能体就不需要去猜了，"
+    },
+    {
+      "id": "seg-48",
+      "startSec": 659.5,
+      "endSec": 676.6,
+      "text": "sidebar, it gives you some shared vocabulary. And we also make use of custom CLIs inside these skills so that agents can reuse the CLI and the driver every time, which cuts down on token usage and it's also testable.",
+      "translatedText": "侧边栏，它给了你一些共同的词汇。我们还在这些技能中使用了自定义 CLI，这样智能体每次都可以复用这个 CLI 和驱动程序，这既减少了 token 消耗，也便于测试。"
+    },
+    {
+      "id": "seg-49",
+      "startSec": 677,
+      "endSec": 691,
+      "text": "And then recently we've also started looking at formal verification. So we now use TLA+ to do some model checking of major user flows such as notifications across multiple devices and platforms.",
+      "translatedText": "最近我们也开始研究形式化验证。我们现在使用 TLA+ 对主要用户流程进行模型检查，比如跨多设备和平台的通知。"
+    },
+    {
+      "id": "seg-50",
+      "startSec": 689.4,
+      "endSec": 703.7,
+      "text": "We use a lean as well for proving certain algorithms. For example, we have our own We wrote our own custom virtualization library and we use lean there to check that we don't have, you know, flickering or jittering problems.",
+      "translatedText": "我们也使用 Lean 来证明某些算法。例如，我们有自己的——我们编写了自己的自定义虚拟化库，并用 Lean 来检查我们不会出现闪烁或抖动问题。"
+    },
+    {
+      "id": "seg-51",
+      "startSec": 702.4,
+      "endSec": 713.4,
+      "text": "And we're still experimenting with this approach overall. It seems very promising. We've already found quite a few bugs with formal verification.",
+      "translatedText": "总体而言，我们仍在试验这种方法。它看起来非常有前景。我们已经通过形式化验证发现了不少缺陷。"
+    },
+    {
+      "id": "seg-52",
+      "startSec": 711.5,
+      "endSec": 732.1,
+      "text": "But it's certainly not a silver bullet and we're treating it as another tool, another layer in our agents' environment. And then this is a very fast video, but another thing that we just started looking at is property-based testing as well for UIs.",
+      "translatedText": "但它显然不是万灵药，我们把它当作另一种工具、智能体环境中的又一层保障。接下来，这是一段节奏很快的视频，但我们刚开始关注的另一件事是针对 UI 的基于属性的测试。"
+    },
+    {
+      "id": "seg-53",
+      "startSec": 729.5,
+      "endSec": 737.1,
+      "text": "So we use this library called Bombadil. And this has also caught a few UI bugs for us already.",
+      "translatedText": "我们使用了一个叫 Bombadil 的库。它也已经帮我们发现了几个 UI 缺陷。"
+    },
+    {
+      "id": "seg-54",
+      "startSec": 738.1,
+      "endSec": 753,
+      "text": "Okay, so zooming out, I saw this tweet from Cindy, and six months ago she she said that she was uh she was talking about not being able to trust her agents because of subtle bugs that were getting merged.",
+      "translatedText": "好，把视野拉远一点，我看到了 Cindy 发的一条推文，六个月前她说她无法信任自己的智能体，因为一些细微的缺陷被合并进去了。"
+    },
+    {
+      "id": "seg-55",
+      "startSec": 751.2,
+      "endSec": 769.8,
+      "text": "And really what was missing for her in being able to trust her agents was the verification process. And now, six months later, she says that 70% of her daily tokens go into verification. And I'd say that that tracks with what I see as well, that most of my token usage goes to verification.",
+      "translatedText": "对她来说，真正缺失的、让她无法信任智能体的，是验证流程。而现在，六个月后，她说她每天 70% 的 token 都花在了验证上。我想这和我看到的情况也一致，我的大部分 token 消耗都用于验证。"
+    },
+    {
+      "id": "seg-56",
+      "startSec": 768.7,
+      "endSec": 778.3,
+      "text": "And if you really look closely at her process, none of these things here are new or novel techniques that we've never had before.",
+      "translatedText": "如果你仔细看她的流程，这里面的东西没有一样是全新的、我们以前从未有过的技术。"
+    },
+    {
+      "id": "seg-57",
+      "startSec": 776.8,
+      "endSec": 789.2,
+      "text": "These are just good software engineering tools, but ones that might have been prohibitively expensive to use before as they were hard to understand or write or maintain.",
+      "translatedText": "这些都只是优秀的软件工程工具，但以前使用它们可能成本高得令人望而却步，因为它们难以理解、编写或维护。"
+    },
+    {
+      "id": "seg-58",
+      "startSec": 786.8,
+      "endSec": 800.9,
+      "text": "But agents drastically cut this cost down, and really we're entering a golden age of software testing and verification because agents let us test everything to a much greater degree than used to be economical.",
+      "translatedText": "但智能体大幅降低了这一成本，我们确实正在进入软件测试与验证的黄金时代，因为智能体让我们能够以远超以往经济可行程度的规模去测试一切。"
+    },
+    {
+      "id": "seg-59",
+      "startSec": 801.1,
+      "endSec": 810.5,
+      "text": "And then formal verification can also help you better reason about how your product should work and whether your agents really understand your intent and goals.",
+      "translatedText": "此外，形式化验证还能帮助你更好地推理你的产品应该如何运作，以及你的智能体是否真正理解了你的意图和目标。"
+    },
+    {
+      "id": "seg-60",
+      "startSec": 808.8,
+      "endSec": 820.8,
+      "text": "Uh I made this new skill called state chart uh in my plug-in p sack, potato sack, uh which helps you visualize state machines from uh from the user's point of view.",
+      "translatedText": "呃，我在我的插件 p sack、potato sack 里做了一个叫状态图的新技能，它能帮助你从用户的视角来可视化状态机。"
+    },
+    {
+      "id": "seg-61",
+      "startSec": 819.3,
+      "endSec": 829,
+      "text": "Uh and it's I find this much easier to review alongside the videos and screenshots that we provide. Um and so that's been great.",
+      "translatedText": "呃，我发现把它和我们提供的视频、截图放在一起审阅要容易得多。嗯，所以这一直很棒。"
+    },
+    {
+      "id": "seg-62",
+      "startSec": 827.3,
+      "endSec": 831.2,
+      "text": "Sorry for the flash bang.",
+      "translatedText": "抱歉，闪光弹。"
+    },
+    {
+      "id": "seg-63",
+      "startSec": 829,
+      "endSec": 840.6,
+      "text": "Uh okay, now let's look at what the promised land looks like. What do you get in return for all of this uh you know investment?",
+      "translatedText": "呃，好，现在让我们看看理想状态是什么样子。你投入了这么多，嗯，你知道的，投入，能得到什么回报呢？"
+    },
+    {
+      "id": "seg-64",
+      "startSec": 838.3,
+      "endSec": 854.6,
+      "text": "So on the Graph Bot team, our velocity is uh taking off and rapidly increasing. And last month our team shipped a ridiculous 11,000 pull requests to production, which is a wild number.",
+      "translatedText": "所以在 Graph Bot 团队，我们的开发速度正在起飞并迅速提升。上个月我们团队向生产环境提交了惊人的 11,000 个拉取请求，这个数字太疯狂了。"
+    },
+    {
+      "id": "seg-65",
+      "startSec": 852,
+      "endSec": 874.6,
+      "text": "And our pace of releasing the client has also increased, and we cut a new stable version about once a day. And then the core team is also shipping much more. And we also have uh a lot more casual or drive-by contributors who don't always have a lot of context, uh but they're also contributing. Um and",
+      "translatedText": "而且我们发布客户端的节奏也加快了，大约每天都会发布一个新的稳定版本。核心团队也在交付更多内容。我们还有更多随性参与或顺路贡献的贡献者，他们并不总是掌握很多背景信息，嗯，但他们也在做贡献。嗯，而且"
+    },
+    {
+      "id": "seg-66",
+      "startSec": 872.9,
+      "endSec": 889.6,
+      "text": "in October we had about 227 people who contributed at least one pull request. So despite this velocity accelerating, you might be thinking to yourself like isn't this going to be chaos? You know, isn't this going to be a bunch of slop?",
+      "translatedText": "在十月份，我们大约有 227 人至少贡献了一个拉取请求。所以尽管速度在加快，你可能会想，这不会变成一团乱麻吗？你知道，这不会变成一堆垃圾吗？"
+    },
+    {
+      "id": "seg-67",
+      "startSec": 887.4,
+      "endSec": 896.4,
+      "text": "But actually the number of uh PRs that get reverted has actually gotten lower on a relative basis and is steady at about half a percent.",
+      "translatedText": "但实际上，被回滚的 PR 数量按相对比例来看反而降低了，稳定在约半个百分点。"
+    },
+    {
+      "id": "seg-68",
+      "startSec": 896.5,
+      "endSec": 913.8,
+      "text": "But I think the really interesting thing about this shipping pace and this volume of pull requests is that the performance of Gitter has stayed not just stable, but has improved on multiple dimensions compared to when we launched.",
+      "translatedText": "但我觉得这种交付节奏和这么大的拉取请求量真正有意思的地方在于，Gitter 的性能不仅保持稳定，而且相比我们发布时在多个维度上都有所提升。"
+    },
+    {
+      "id": "seg-69",
+      "startSec": 910.7,
+      "endSec": 924,
+      "text": "So startup, typing, opening new chats, switching chats, all of this has gotten faster. And keep in mind Gitter is still an Electron app for now.",
+      "translatedText": "所以启动、打字、打开新聊天、切换聊天，所有这些都变快了。而且请记住，Gitter 目前仍然是一个 Electron 应用。"
+    },
+    {
+      "id": "seg-70",
+      "startSec": 922.1,
+      "endSec": 939.3,
+      "text": "Uh so there is a ceiling, right? But it's already much faster than many other Asian UIs out there. And for an Electron app with this high velocity and this many people contributing, I'd say that's pretty good.",
+      "translatedText": "呃，所以是有上限的，对吧？但它已经比市面上许多其他 AI 界面快得多了。而且对于一个以如此高的速度、有这么多人参与贡献的 Electron 应用来说，我觉得这已经相当不错了。"
+    },
+    {
+      "id": "seg-71",
+      "startSec": 937.3,
+      "endSec": 948.5,
+      "text": "So before you jump into building out a software factory and you know automating everything that you can, whenever you correct your agent, try and do it by improving your codebase first.",
+      "translatedText": "所以，在你着手构建软件工厂、尽可能自动化一切之前，每当你纠正你的智能体时，试着先通过改进你的代码库来实现。"
+    },
+    {
+      "id": "seg-72",
+      "startSec": 947.3,
+      "endSec": 955.4,
+      "text": "You know, start with a lint rule to prevent new occurrences of anti-patterns and then clean up those uh old patterns as well.",
+      "translatedText": "你知道，先从一条 lint 规则开始，防止反模式再次出现，然后再清理那些旧模式。"
+    },
+    {
+      "id": "seg-73",
+      "startSec": 954.3,
+      "endSec": 975.7,
+      "text": "And then make sure that your verification story is really strong. A lot of this work is a prerequisite to automation anyway. And if your inner coding loop uh produces slop, then automating that loop just produces more slop and you need to throw more and more and more tokens at the problem, which we",
+      "translatedText": "然后确保你的验证体系非常强大。无论如何，这些工作中的很多都是自动化的前提条件。如果你的内部编码循环产出垃圾，那么自动化这个循环只会产出更多垃圾，你就需要往问题上投入越来越多的 token，而我们"
+    },
+    {
+      "id": "seg-74",
+      "startSec": 972.5,
+      "endSec": 993.2,
+      "text": "all know is very expensive. And once you make these investments into you know code into your codebase, static analysis, runtime informal verification, you start to find that many things become possible with these foundations and that you can really easily build your own factory on top of these",
+      "translatedText": "都知道这非常昂贵。一旦你在代码库、静态分析、运行时非正式验证上做了这些投入，你就会开始发现，有了这些基础，很多事情都变得可能，你可以非常轻松地在这些"
+    },
+    {
+      "id": "seg-75",
+      "startSec": 990.9,
+      "endSec": 1008.8,
+      "text": "foundations. And when you're ready, Gropbot is a great way to build that hour loop. We have tons of connectors, routines that can kick off cursor, cloud agents and projects which let you orchestrate thousands of hundreds or even thousands of agents.",
+      "translatedText": "基础之上构建你自己的工厂。当你准备好时，Gropbot 是构建那个循环的好方法。我们有大量的连接器、可以启动 Cursor 的例程、云智能体和项目，让你能够编排数百甚至数千个智能体。"
+    },
+    {
+      "id": "seg-76",
+      "startSec": 1007.1,
+      "endSec": 1024.1,
+      "text": "And as a quick example, you know whenever we cut a new release now, Gropbot will automatically spin up a new cursor project for us that will fuzz the entire application, the entire build and it will find bugs by running the app and using it like a real user.",
+      "translatedText": "举个简单的例子，现在每当我们发布新版本时，Gropbot 会自动为我们启动一个新的 Cursor 项目，对整个应用、整个构建进行模糊测试，它会通过运行应用并像真实用户一样使用它来发现 bug。"
+    },
+    {
+      "id": "seg-77",
+      "startSec": 1021.8,
+      "endSec": 1041.5,
+      "text": "And then it's going to open fixed PRs for each of those bugs that it finds and it's going to auto merge it as crazy as that sounds. And that's because our codebase is good enough that pull requests tend to just be good by default and most product code that we land no longer really requires deep human",
+      "translatedText": "然后它会为发现的每个 bug 打开修复 PR，并且会自动合并——听起来很疯狂。这是因为我们的代码库足够好，拉取请求默认情况下往往就是好的，我们合入的大多数产品代码不再真正需要深入的人工"
+    },
+    {
+      "id": "seg-78",
+      "startSec": 1039.1,
+      "endSec": 1057.6,
+      "text": "review. So when you have solid foundations and good organic architecture, you can turn slop into gold and you can ship with high quality high velocity without compromising on quality.",
+      "translatedText": "审查。所以当你拥有坚实的基础和良好的有机架构时，你可以把垃圾变成黄金，你可以以高质量、高速度交付，而不牺牲质量。"
+    },
+    {
+      "id": "seg-79",
+      "startSec": 1055.6,
+      "endSec": 1062.48,
+      "text": "My name is Potato, also known as Lauren. Thank you again for listening to my talk. >> [applause]",
+      "translatedText": "我叫 Potato，也叫 Lauren。再次感谢大家聆听我的演讲。>> [掌声]"
+    }
+  ]
+}

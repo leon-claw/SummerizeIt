@@ -12,7 +12,11 @@ const repoRoot = resolve(process.cwd(), '../..');
 
 const nextConfig: NextConfig = {
   basePath,
+  env: {
+    NEXT_PUBLIC_BASE_PATH: basePath,
+  },
   outputFileTracingRoot: repoRoot,
+  ...(process.env.NEXT_STANDALONE === '1' ? { output: 'standalone' } : {}),
   serverExternalPackages: ['@steipete/summarize'],
   transpilePackages: ['@summarizeit/shared'],
 };

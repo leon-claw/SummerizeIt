@@ -6,7 +6,7 @@ import { LibraryStore } from './storage';
 const globalForSummarizeIt = globalThis as unknown as {
   __summarizeitEnvLoaded?: boolean;
   __summarizeitStore?: LibraryStore;
-  __summarizeitStoreDataDir?: string;
+  __summarizeitStoreKey?: string;
   __summarizeitJobManager?: JobManager;
 };
 
@@ -32,6 +32,23 @@ function ensureEnvLoaded(): void {
   }
 }
 
+export function isDemoMode(): boolean {
+  ensureEnvLoaded();
+  const flag = (process.env.DEMO_MODE ?? '').trim().toLowerCase();
+  return flag === 'true' || flag === '1';
+}
+
+export function guardDemoModeWrite(): Response | null {
+  if (!isDemoMode()) return null;
+  return Response.json(
+    {
+      error: '当前为只读演示模式，请在本地部署后使用该功能',
+      code: 'DEMO_MODE_READONLY',
+    },
+    { status: 403 },
+  );
+}
+
 export function resolveDataDir(): string {
   ensureEnvLoaded();
   const repoRoot = findRepoRoot();
@@ -41,13 +58,15 @@ export function resolveDataDir(): string {
 }
 
 export function getLibraryStore(): LibraryStore {
+  const demoMode = isDemoMode();
   const dataDir = resolveDataDir();
+  const cacheKey = `${dataDir}::${demoMode ? 'demo' : 'local'}`;
   if (
     !globalForSummarizeIt.__summarizeitStore ||
-    globalForSummarizeIt.__summarizeitStoreDataDir !== dataDir
+    globalForSummarizeIt.__summarizeitStoreKey !== cacheKey
   ) {
-    globalForSummarizeIt.__summarizeitStore = new LibraryStore(dataDir);
-    globalForSummarizeIt.__summarizeitStoreDataDir = dataDir;
+    globalForSummarizeIt.__summarizeitStore = new LibraryStore(dataDir, { demoMode });
+    globalForSummarizeIt.__summarizeitStoreKey = cacheKey;
   }
   return globalForSummarizeIt.__summarizeitStore;
 }
