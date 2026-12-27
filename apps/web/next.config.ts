@@ -10,8 +10,12 @@ const basePath = process.env.NEXT_BASE_PATH?.trim() || '';
 // package-lock.json 当 workspace 根，导致 build trace 生成错位置。
 const repoRoot = resolve(process.cwd(), '../..');
 
+// 内网版用独立产物目录，避免覆盖公网版的 .next（两套 basePath/env 不能共用）。
+const distDir = process.env.NEXT_DIST_DIR?.trim() || '.next';
+
 const nextConfig: NextConfig = {
   basePath,
+  distDir,
   env: {
     NEXT_PUBLIC_BASE_PATH: basePath,
   },

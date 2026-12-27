@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .next/
+.next-lan/
 next-env.d.ts
 data/
 .env
