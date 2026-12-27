@@ -3,6 +3,7 @@ import {
   buildChapterSegmentMap,
   detectPrimaryLanguage,
   estimateSegmentsFromPlainText,
+  exportAiSummaryMarkdown,
   exportTranscript,
   extractBilibiliBvid,
   extractYouTubeVideoId,
@@ -52,6 +53,28 @@ Second line here.
       endSec: 11,
       text: 'Second line here.',
     });
+
+    // YouTube rolling 2-line auto-caption VTT deduplication + HTML entity decoding
+    const ytRollingVtt = `WEBVTT
+Kind: captions
+Language: en
+
+00:00:00.000 --> 00:00:01.749 align:start position:0%
+
+Thank<00:00:00.360><c> you</c><00:00:00.479><c> so</c> much Elon
+
+00:00:01.749 --> 00:00:01.759 align:start position:0%
+Thank you so much Elon
+
+
+00:00:01.759 --> 00:00:04.200 align:start position:0%
+Thank you so much Elon
+&gt;&gt; Yes, it&#39;s great to be here &amp; chat.
+`;
+    const ytSegs = parseWebVttOrSrt(ytRollingVtt);
+    expect(ytSegs).toHaveLength(2);
+    expect(ytSegs[0].text).toBe('Thank you so much Elon');
+    expect(ytSegs[1].text).toBe(">> Yes, it's great to be here & chat.");
   });
 
   it('parses [mm:ss] timed transcript text lines', () => {
@@ -220,5 +243,69 @@ Second line here.
 
     const txt = exportTranscript(detail, 'original', 'text');
     expect(txt).toContain('[00:04] Hello everyone.');
+  });
+
+  it('exports AI summary standalone Markdown and prepends summary to full transcript Markdown', () => {
+    const detail = {
+      id: 'vid-2',
+      title: 'JEPA 深度解析',
+      channel: '嘎嘎博仕',
+      sourceType: 'bilibili' as const,
+      sourceLabel: 'B站',
+      sourceUrl: 'https://www.bilibili.com/video/BV17rUhzxEo2/',
+      chapters: [
+        { startSec: 0, endSec: 120, title: '问题引入' },
+        { startSec: 120, endSec: 300, title: '核心架构' },
+      ],
+      chaptersSource: 'ai' as const,
+      language: 'zh' as const,
+      isTranslated: false,
+      isSummarized: true,
+      timestampSource: 'exact' as const,
+      durationSec: 300,
+      lastPositionSec: 0,
+      segmentCount: 2,
+      createdAt: '2026-12-26T00:00:00Z',
+      updatedAt: '2026-12-26T00:00:00Z',
+      coverTone: 'slate' as const,
+      aiSummary: {
+        tldr: 'JEPA 在抽象表征空间而非像素空间预测缺失信息，大幅降低生成无关细节的算力浪费。',
+        overview: '视频对比生成式模型与联合嵌入预测架构的本质差异。',
+        keywords: ['JEPA', '世界模型', '表征学习'],
+        highlights: [
+          {
+            startSec: 120,
+            title: '在表征空间做预测',
+            detail: '跳过难以预测的像素级噪声，仅保留语义结构。',
+          },
+        ],
+        chapterDigests: [
+          { startSec: 0, endSec: 120, title: '问题引入', summary: '说明像素级预测的瓶颈。' },
+          { startSec: 120, endSec: 300, title: '核心架构', summary: '拆解编码器与预测器的协作。' },
+        ],
+        takeaways: ['抽象表征比像素重建更适合世界模型。'],
+        chaptersSource: 'ai' as const,
+        model: 'deepseek-chat',
+        generatedAt: '2026-12-26T00:00:00Z',
+      },
+      segments: [
+        { id: 'seg-1', startSec: 0, endSec: 120, text: '先来看像素预测为什么难。' },
+        { id: 'seg-2', startSec: 120, endSec: 300, text: 'JEPA 的核心是在表征空间预测。' },
+      ],
+    };
+
+    const summaryOnly = exportAiSummaryMarkdown(detail);
+    expect(summaryOnly).toContain('# JEPA 深度解析');
+    expect(summaryOnly).toContain('> **导读**：JEPA 在抽象表征空间');
+    expect(summaryOnly).toContain('## 章节脉络（AI 分章）');
+    expect(summaryOnly).toContain('**[02:00] 在表征空间做预测**');
+    expect(summaryOnly).toContain('1. 抽象表征比像素重建更适合世界模型。');
+    expect(summaryOnly).not.toContain('## 完整逐字稿');
+
+    const fullMd = exportTranscript(detail, 'original', 'markdown');
+    expect(fullMd).toContain('> **导读**：JEPA 在抽象表征空间');
+    expect(fullMd).toContain('## 完整逐字稿');
+    expect(fullMd).toContain('## 02:00 · 核心架构');
+    expect(fullMd).toContain('**[02:00]** JEPA 的核心是在表征空间预测。');
   });
 });

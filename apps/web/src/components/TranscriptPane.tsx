@@ -9,6 +9,7 @@ import {
   Loader2,
   LocateFixed,
   Search,
+  Sparkles,
   Type,
   X,
 } from 'lucide-react';
@@ -23,14 +24,18 @@ import {
 } from 'react';
 import {
   buildChapterSegmentMap,
+  exportAiSummaryMarkdown,
   exportTranscript,
   formatTime,
   type ExportFormat,
+  type SummarizeVideoRequest,
   type TranscriptLangMode,
   type VideoDetail,
 } from '@summarizeit/shared';
+import { SummaryPane } from './SummaryPane';
 
 export type SyncOrigin = 'init' | 'playback' | 'click';
+export type ReaderRightTab = 'transcript' | 'summary';
 
 export interface TranscriptPaneHandle {
   focusSearch: () => void;
@@ -41,19 +46,33 @@ type FontScale = 'sm' | 'md' | 'lg';
 
 interface TranscriptPaneProps {
   video: VideoDetail;
+  demoMode?: boolean;
+  activeTab: ReaderRightTab;
+  onChangeTab: (tab: ReaderRightTab) => void;
+  currentTime: number;
   langMode: TranscriptLangMode;
   isTranslating: boolean;
   translationProgress: number;
   translatedCount: number;
   totalCount: number;
   translationError: string | null;
+  isSummarizing: boolean;
+  summarizeStageLabel: string;
+  summarizeProgress: number;
+  summarizeError: string | null;
   activeIndex: number;
   lastOrigin: SyncOrigin;
   isPlaying: boolean;
   onChangeLangMode: (mode: TranscriptLangMode) => void;
   onCancelTranslation: () => void;
   onDismissTranslationError: () => void;
+  onTriggerSummarize: (options?: SummarizeVideoRequest) => void;
+  onCancelSummarize: () => void;
+  onDismissSummarizeError: () => void;
+  onRestoreNativeChapters: () => void;
   onSeekFromClick: (timeSec: number, index: number) => void;
+  onSeekToTime: (timeSec: number) => void;
+  onJumpToTranscriptTime: (timeSec: number) => void;
 }
 
 const LANG_OPTIONS: { value: TranscriptLangMode; label: string }[] = [
@@ -108,19 +127,33 @@ export const TranscriptPane = forwardRef<TranscriptPaneHandle, TranscriptPanePro
   function TranscriptPane(
     {
       video,
+      demoMode = false,
+      activeTab,
+      onChangeTab,
+      currentTime,
       langMode,
       isTranslating,
       translationProgress,
       translatedCount,
       totalCount,
       translationError,
+      isSummarizing,
+      summarizeStageLabel,
+      summarizeProgress,
+      summarizeError,
       activeIndex,
       lastOrigin,
       isPlaying,
       onChangeLangMode,
       onCancelTranslation,
       onDismissTranslationError,
+      onTriggerSummarize,
+      onCancelSummarize,
+      onDismissSummarizeError,
+      onRestoreNativeChapters,
       onSeekFromClick,
+      onSeekToTime,
+      onJumpToTranscriptTime,
     },
     ref,
   ) {
@@ -307,6 +340,15 @@ export const TranscriptPane = forwardRef<TranscriptPaneHandle, TranscriptPanePro
       setExportMenuOpen(false);
     };
 
+    const handleCopySummaryOnly = async () => {
+      if (!video.aiSummary) return;
+      const md = exportAiSummaryMarkdown(video);
+      await navigator.clipboard.writeText(md);
+      setCopiedFeedback(true);
+      window.setTimeout(() => setCopiedFeedback(false), 1800);
+      setExportMenuOpen(false);
+    };
+
     const handleDownload = (format: ExportFormat) => {
       const content = exportTranscript(video, langMode, format);
       const ext = format === 'markdown' ? 'md' : format === 'srt' ? 'srt' : 'txt';
@@ -316,38 +358,92 @@ export const TranscriptPane = forwardRef<TranscriptPaneHandle, TranscriptPanePro
 
     const activeSegment = activeIndex >= 0 ? segments[activeIndex] : undefined;
     const typo = FONT_SCALE_CLASSES[fontScale];
+    const barProgressPct = isTranslating
+      ? Math.max(5, translationProgress)
+      : isSummarizing
+        ? Math.max(8, summarizeProgress)
+        : 0;
 
     return (
       <section className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#FAF8F4]">
         {/* Sticky Editorial Toolbar */}
         <div className="sticky top-0 z-10 relative flex h-11 shrink-0 items-center justify-between gap-2 border-b border-[#E6E0D5] bg-[#FAF8F4]/95 px-4 backdrop-blur-sm sm:px-8">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <Search className="h-3.5 w-3.5 shrink-0 text-[#968E82]" />
-            <input
-              ref={searchInputRef}
-              type="text"
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setActiveMatchCursor(0);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && matchedIndices.length > 0) {
-                  e.preventDefault();
-                  handleJumpToSearchMatch(
-                    e.shiftKey ? activeMatchCursor - 1 : activeMatchCursor + 1,
-                  );
-                } else if (e.key === 'Escape') {
-                  e.currentTarget.blur();
-                }
-              }}
-              placeholder="搜索逐字稿 (/)"
-              className="w-full min-w-[90px] bg-transparent text-[13px] text-[#1F1D1A] placeholder:text-[#968E82] focus:outline-none"
-            />
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            {/* Editorial View Switch: Transcript vs AI Summary */}
+            <div
+              className="inline-flex shrink-0 items-center rounded-md border border-[#E6E0D5] bg-[#F3EFE7]/75 p-0.5"
+              role="tablist"
+              aria-label="右侧阅读视图"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'transcript'}
+                onClick={() => onChangeTab('transcript')}
+                className={`rounded px-2.5 py-0.5 text-[11.5px] font-medium transition-colors ${
+                  activeTab === 'transcript'
+                    ? 'bg-[#FFFFFF] text-[#1F1D1A] shadow-[0_1px_2px_rgba(31,29,26,0.06)]'
+                    : 'text-[#645E55] hover:text-[#1F1D1A]'
+                }`}
+              >
+                逐字稿
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'summary'}
+                onClick={() => onChangeTab('summary')}
+                className={`inline-flex items-center gap-1 rounded px-2.5 py-0.5 text-[11.5px] font-medium transition-colors ${
+                  activeTab === 'summary'
+                    ? 'bg-[#FFFFFF] text-[#1F1D1A] shadow-[0_1px_2px_rgba(31,29,26,0.06)]'
+                    : 'text-[#645E55] hover:text-[#1F1D1A]'
+                }`}
+              >
+                {isSummarizing ? (
+                  <Loader2 className="h-3 w-3 animate-spin text-[#A65D37]" />
+                ) : (
+                  <Sparkles
+                    className={`h-3 w-3 ${
+                      video.aiSummary || activeTab === 'summary'
+                        ? 'text-[#A65D37]'
+                        : 'text-[#968E82]'
+                    }`}
+                  />
+                )}
+                <span>AI 精读</span>
+              </button>
+            </div>
+
+            {activeTab === 'transcript' && (
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <Search className="h-3.5 w-3.5 shrink-0 text-[#968E82]" />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setActiveMatchCursor(0);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && matchedIndices.length > 0) {
+                      e.preventDefault();
+                      handleJumpToSearchMatch(
+                        e.shiftKey ? activeMatchCursor - 1 : activeMatchCursor + 1,
+                      );
+                    } else if (e.key === 'Escape') {
+                      e.currentTarget.blur();
+                    }
+                  }}
+                  placeholder="搜索逐字稿 (/)"
+                  className="w-full min-w-[70px] bg-transparent text-[13px] text-[#1F1D1A] placeholder:text-[#968E82] focus:outline-none"
+                />
+              </div>
+            )}
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {searchQuery.trim() && (
+            {activeTab === 'transcript' && searchQuery.trim() && (
               <div className="flex shrink-0 items-center gap-0.5">
                 <span className="font-tabular mr-1 text-[11px] text-[#645E55]">
                   {matchedIndices.length > 0
@@ -386,16 +482,18 @@ export const TranscriptPane = forwardRef<TranscriptPaneHandle, TranscriptPanePro
               </div>
             )}
 
-            {/* Font size toggle */}
-            <button
-              type="button"
-              onClick={handleCycleFontScale}
-              title={`切换正文字号（当前：${typo.label}）`}
-              className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-1 text-[11px] font-medium text-[#645E55] transition-colors hover:bg-[#F3EFE7] hover:text-[#1F1D1A]"
-            >
-              <Type className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{typo.label}</span>
-            </button>
+            {/* Font size toggle (transcript mode) */}
+            {activeTab === 'transcript' && (
+              <button
+                type="button"
+                onClick={handleCycleFontScale}
+                title={`切换正文字号（当前：${typo.label}）`}
+                className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-1 text-[11px] font-medium text-[#645E55] transition-colors hover:bg-[#F3EFE7] hover:text-[#1F1D1A]"
+              >
+                <Type className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{typo.label}</span>
+              </button>
+            )}
 
             {/* Export dropdown */}
             <div ref={exportMenuRef} className="relative">
@@ -413,13 +511,22 @@ export const TranscriptPane = forwardRef<TranscriptPaneHandle, TranscriptPanePro
               </button>
 
               {exportMenuOpen && (
-                <div className="absolute top-full right-0 z-30 mt-1.5 w-40 rounded-md border border-[#E6E0D5] bg-[#FFFFFF] py-1 text-[12.5px] text-[#1F1D1A] shadow-[0_8px_24px_rgba(31,29,26,0.1)]">
+                <div className="absolute top-full right-0 z-30 mt-1.5 w-44 rounded-md border border-[#E6E0D5] bg-[#FFFFFF] py-1 text-[12.5px] text-[#1F1D1A] shadow-[0_8px_24px_rgba(31,29,26,0.1)]">
+                  {video.aiSummary && (
+                    <button
+                      type="button"
+                      onClick={() => void handleCopySummaryOnly()}
+                      className="block w-full px-3 py-1.5 text-left transition-colors hover:bg-[#F3EFE7]"
+                    >
+                      复制 AI 精读总结
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => void handleCopyMarkdown()}
                     className="block w-full px-3 py-1.5 text-left transition-colors hover:bg-[#F3EFE7]"
                   >
-                    复制 Markdown
+                    {video.aiSummary ? '复制完整 Markdown' : '复制 Markdown'}
                   </button>
                   <button
                     type="button"
@@ -446,8 +553,8 @@ export const TranscriptPane = forwardRef<TranscriptPaneHandle, TranscriptPanePro
               )}
             </div>
 
-            {/* Translation mode toggle */}
-            {showTranslationControls && (
+            {/* Translation mode toggle (transcript mode) */}
+            {activeTab === 'transcript' && showTranslationControls && (
               <div className="flex items-center gap-1.5">
                 {isTranslating && (
                   <div className="flex items-center gap-1.5">
@@ -495,17 +602,36 @@ export const TranscriptPane = forwardRef<TranscriptPaneHandle, TranscriptPanePro
             )}
           </div>
 
-          {isTranslating && (
+          {(isTranslating || isSummarizing) && (
             <div className="absolute right-0 bottom-0 left-0 h-[2px] bg-[#EDE8DF]">
               <div
                 className="h-full bg-[#A65D37] transition-all duration-300"
-                style={{ width: `${Math.max(5, translationProgress)}%` }}
+                style={{ width: `${Math.min(99, barProgressPct)}%` }}
               />
             </div>
           )}
         </div>
 
-        {translationError && (
+        {/* AI Summary Pane */}
+        {activeTab === 'summary' && (
+          <SummaryPane
+            video={video}
+            demoMode={demoMode}
+            currentTime={currentTime}
+            isSummarizing={isSummarizing}
+            summarizeStageLabel={summarizeStageLabel}
+            summarizeProgress={summarizeProgress}
+            summarizeError={summarizeError}
+            onTriggerSummarize={onTriggerSummarize}
+            onCancelSummarize={onCancelSummarize}
+            onDismissSummarizeError={onDismissSummarizeError}
+            onRestoreNativeChapters={onRestoreNativeChapters}
+            onSeekToTime={onSeekToTime}
+            onJumpToTranscriptTime={onJumpToTranscriptTime}
+          />
+        )}
+
+        {activeTab === 'transcript' && translationError && (
           <div
             role="alert"
             className="mx-5 mt-3 flex min-w-0 items-start justify-between gap-2 rounded-md border border-[#E5C6C2] bg-[#FBF0EE] px-3.5 py-2.5 text-[12.5px] text-[#9F3A32] sm:mx-10"
@@ -532,7 +658,9 @@ export const TranscriptPane = forwardRef<TranscriptPaneHandle, TranscriptPanePro
           onScroll={handleContainerScroll}
           onWheel={markUserScrollInteraction}
           onTouchMove={markUserScrollInteraction}
-          className="paper-scroll flex-1 overflow-y-auto px-5 pt-6 pb-[58vh] sm:px-10"
+          className={`paper-scroll flex-1 overflow-y-auto px-5 pt-6 pb-[58vh] sm:px-10 ${
+            activeTab === 'transcript' ? '' : 'hidden'
+          }`}
         >
           <div className="mx-auto max-w-[66ch] space-y-1">
             {segments.map((segment, index) => {
@@ -645,7 +773,7 @@ export const TranscriptPane = forwardRef<TranscriptPaneHandle, TranscriptPanePro
           </div>
         </div>
 
-        {showReturnPill && activeSegment && (
+        {activeTab === 'transcript' && showReturnPill && activeSegment && (
           <div className="pointer-events-none absolute right-6 bottom-6 z-20">
             <button
               type="button"

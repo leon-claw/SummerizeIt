@@ -8,10 +8,42 @@ export type CoverTone = 'ochre' | 'sage' | 'slate' | 'plum';
 
 export type ExportFormat = 'markdown' | 'srt' | 'text';
 
+export type ChapterSource = 'native' | 'ai';
+
 export interface VideoChapter {
   startSec: number;
   endSec: number;
   title: string;
+}
+
+export interface AiSummaryHighlight {
+  startSec: number;
+  title: string;
+  detail: string;
+}
+
+export interface AiChapterSummary {
+  startSec: number;
+  endSec: number;
+  title: string;
+  summary: string;
+}
+
+export interface VideoAiSummary {
+  tldr: string;
+  overview: string;
+  highlights: AiSummaryHighlight[];
+  takeaways: string[];
+  keywords?: string[];
+  chapterDigests: AiChapterSummary[];
+  chaptersSource: ChapterSource;
+  model: string;
+  generatedAt: string;
+}
+
+export interface SummarizeVideoRequest {
+  force?: boolean;
+  regenerateChapters?: boolean;
 }
 
 export interface TranscriptCue {
@@ -35,6 +67,7 @@ export interface VideoSummary {
   channel?: string;
   thumbnailUrl?: string;
   chapters?: VideoChapter[];
+  chaptersSource?: ChapterSource;
   sourceType: VideoSourceType;
   sourceLabel: string;
   sourceUrl?: string;
@@ -45,6 +78,7 @@ export interface VideoSummary {
   language: 'zh' | 'en' | 'other';
   isTranslated: boolean;
   translatedCount?: number;
+  isSummarized?: boolean;
   timestampSource: TimestampSource;
   durationSec: number;
   lastPositionSec: number;
@@ -56,6 +90,8 @@ export interface VideoSummary {
 
 export interface VideoDetail extends VideoSummary {
   segments: TranscriptSegment[];
+  nativeChapters?: VideoChapter[];
+  aiSummary?: VideoAiSummary;
 }
 
 export type LlmPreset = 'deepseek' | 'openai' | 'openrouter' | 'ollama' | 'custom';
@@ -118,7 +154,7 @@ export interface LlmConfigPublic {
 
 export type JobStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
 
-export type JobKind = 'extract' | 'translate' | 'model-download';
+export type JobKind = 'extract' | 'translate' | 'summarize' | 'model-download';
 
 export type JobErrorCode =
   | 'UNSUPPORTED_URL'

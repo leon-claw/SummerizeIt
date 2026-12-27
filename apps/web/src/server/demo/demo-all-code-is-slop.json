@@ -603,5 +603,97 @@
       "text": "My name is Potato, also known as Lauren. Thank you again for listening to my talk. >> [applause]",
       "translatedText": "我叫 Potato，也叫 Lauren。再次感谢大家聆听我的演讲。>> [掌声]"
     }
-  ]
+  ],
+  "isSummarized": true,
+  "chaptersSource": "native",
+  "aiSummary": {
+    "tldr": "让 AI 智能体高质量日产数千 PR 的秘诀不在写更多提示词，而是用“倒金字塔”工程体系把人工纠偏沉淀为确定性架构约束、静态检查与自动化验证。",
+    "overview": "SpaceX SSI 工程师 Lauren Tan（Potato）分享了团队借助 Grokbot 与 Dune 框架实现单月 11,000 个 PR、回滚率仅约 0.5% 且性能持续提升的一线实践。她提出“高信任智能体环境”的核心是代码库园艺：优先用 API 设计、目录隔离与严格 Linter 消除反模式，再叠加运行时调试、TLA+/Lean 形式化验证与属性测试，把人工审查从逐行看代码升级为审阅验证产物，最终让智能体自主修 Bug 并自动合并。",
+    "keywords": [
+      "Agent 工程",
+      "倒金字塔模型",
+      "静态约束",
+      "形式化验证",
+      "代码园艺",
+      "软件工厂"
+    ],
+    "highlights": [
+      {
+        "startSec": 75,
+        "title": "智能体时代工程师的元工作是构建“高信任环境”",
+        "detail": "有了智能体人人都能成为高产编程机器，核心挑战从“手写产出”转为“在速度暴涨时守住并拉升代码质量”，靠的不是盲信而是可信赖的环境护栏。"
+      },
+      {
+        "startSec": 149,
+        "title": "倒金字塔模型：确定性检查永远优先于写 Prompt",
+        "detail": "底层最大投入应给代码架构、API 设计、类型系统与 Linter；中间层做运行时与形式化验证；顶层只放少量需要判断力的 rules / skills / AGENTS.md。"
+      },
+      {
+        "startSec": 233,
+        "title": "代码库即“花园”，坏模式会被智能体指数级复制",
+        "detail": "代码库是智能体最大的输入上下文，任何临时变通、技术债或脏代码都会像杂草一样被后续数百个智能体当作既定范式迅速扩散。"
+      },
+      {
+        "startSec": 353,
+        "title": "从源头封禁高出错模式：禁用 useEffect、目录隔离与禁写冗余注释",
+        "detail": "在 Dune 框架中直接通过 Linter 禁止产品代码滥用 useEffect、隔离 Electron 主进程与渲染进程导入，并禁掉 99% 容易过时且沦为“偷懒借口”的代码注释。"
+      },
+      {
+        "startSec": 607,
+        "title": "代码审查进化为“验证产物审查”与形式化验证落地",
+        "detail": "团队为智能体配备功能地图、CDP 调试 CLI，并引入 TLA+ 模型检查、Lean 算法证明与 Bombadil UI 属性测试，约 70% 的 token 预算都投入在验证环节。"
+      },
+      {
+        "startSec": 838,
+        "title": "工程基础反哺交付奇迹：月均 11,000 PR 且性能反升",
+        "detail": "227 位贡献者月合入 11,000 PR、每日发布稳定版，回滚率稳定在 0.5% 左右；新版本还能自动拉起智能体全量模糊测试、提修复 PR 并自动合并。"
+      }
+    ],
+    "takeaways": [
+      "每次纠正智能体犯错时，先问能不能把它固化成一条 Linter 规则、类型约束或更好的 API，而不是只往 rules / AGENTS.md 里多加一句提示词。",
+      "把高比例的算力与 token 预算花在验证闭环（运行时观测、属性测试、形式化验证）上，比花在反复生成代码更能指数级提升信任度。",
+      "切忌在垃圾循环上直接堆自动化：先打磨干净的代码地基与强验证体系，再谈多智能体“软件工厂”的规模化编排。"
+    ],
+    "chapterDigests": [
+      {
+        "startSec": 0,
+        "endSec": 148,
+        "title": "Trust in agent workflows",
+        "summary": "以单月提交 3,000 个 PR 的经历引出核心命题：工程师的新职责是通过建设高信任环境，让智能体默认产出高质量代码。"
+      },
+      {
+        "startSec": 148,
+        "endSec": 324,
+        "title": "The inverse pyramid model",
+        "summary": "提出倒金字塔投入模型（架构与 Linter > 验证 > 提示词），并用“花园除草”比喻强调保持代码库纯净的决定性作用。"
+      },
+      {
+        "startSec": 324,
+        "endSec": 606,
+        "title": "Implementing architectural constraints",
+        "summary": "结合 Dune 框架展示三个硬约束案例：禁用产品层 useEffect、主/渲染进程目录强隔离、以带根因指导的 Linter 替代 99% 代码注释。"
+      },
+      {
+        "startSec": 606,
+        "endSec": 738,
+        "title": "Scaling through verification",
+        "summary": "分享如何将代码评审转向验证产物评审，涵盖 CDP 运行时调试、功能地图 CLI、TLA+/Lean 形式化验证及 Bombadil UI 属性测试。"
+      },
+      {
+        "startSec": 738,
+        "endSec": 829,
+        "title": "The golden age of testing",
+        "summary": "指出智能体把过去高门槛的严谨验证工具变为低成本常规武器，约七成 token 用于验证，软件测试正迎来黄金时代。"
+      },
+      {
+        "startSec": 829,
+        "endSec": 1064,
+        "title": "Scaling velocity and quality",
+        "summary": "复盘月均 11,000 PR、0.5% 回滚率及性能不降反升的实战成果，演示发版后自动模糊测试与自愈 PR 闭环，重申地基先于自动化。"
+      }
+    ],
+    "chaptersSource": "native",
+    "model": "SummarizeIt Curated",
+    "generatedAt": "2026-12-26T12:00:00.000Z"
+  }
 }

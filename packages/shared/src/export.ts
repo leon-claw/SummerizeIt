@@ -47,6 +47,57 @@ export function buildChapterSegmentMap(
   return map;
 }
 
+function renderAiSummarySection(video: VideoDetail): string[] {
+  const summary = video.aiSummary;
+  if (!summary) return [];
+
+  const lines: string[] = [];
+  if (summary.tldr.trim()) {
+    lines.push(`> **导读**：${summary.tldr.trim()}`, '');
+  }
+  if (summary.overview.trim()) {
+    lines.push(summary.overview.trim(), '');
+  }
+  if (summary.keywords && summary.keywords.length > 0) {
+    lines.push(`**关键词**：${summary.keywords.join(' · ')}`, '');
+  }
+  if (summary.highlights.length > 0) {
+    lines.push('## 核心要点', '');
+    for (const item of summary.highlights) {
+      lines.push(`- **[${formatTime(item.startSec)}] ${item.title}**：${item.detail}`);
+    }
+    lines.push('');
+  }
+  if (summary.chapterDigests.length > 0) {
+    const label = summary.chaptersSource === 'ai' ? '章节脉络（AI 分章）' : '章节脉络';
+    lines.push(`## ${label}`, '');
+    for (const ch of summary.chapterDigests) {
+      lines.push(`- **[${formatTime(ch.startSec)}] ${ch.title}**：${ch.summary}`);
+    }
+    lines.push('');
+  }
+  if (summary.takeaways.length > 0) {
+    lines.push('## 关键结论', '');
+    summary.takeaways.forEach((point, idx) => {
+      lines.push(`${idx + 1}. ${point}`);
+    });
+    lines.push('');
+  }
+  return lines;
+}
+
+export function exportAiSummaryMarkdown(video: VideoDetail): string {
+  const md: string[] = [`# ${video.title}`, ''];
+  const meta: string[] = [`- 来源：${video.sourceLabel}`];
+  if (video.channel) meta.push(`- 作者：${video.channel}`);
+  if (video.durationSec > 0) meta.push(`- 时长：${formatTime(video.durationSec)}`);
+  if (video.sourceUrl) meta.push(`- 链接：${video.sourceUrl}`);
+  if (video.aiSummary?.model) meta.push(`- 精读模型：${video.aiSummary.model}`);
+  md.push(...meta, '');
+  md.push(...renderAiSummarySection(video));
+  return md.join('\n').trim() + '\n';
+}
+
 export function exportTranscript(
   video: VideoDetail,
   langMode: TranscriptLangMode,
@@ -69,6 +120,12 @@ export function exportTranscript(
     if (video.channel) lines.push(video.channel);
     if (video.sourceUrl) lines.push(video.sourceUrl);
     lines.push('');
+
+    if (video.aiSummary) {
+      lines.push(`导读：${video.aiSummary.tldr}`);
+      if (video.aiSummary.overview) lines.push(video.aiSummary.overview);
+      lines.push('');
+    }
 
     video.segments.forEach((seg, idx) => {
       const ch = chapterMap.get(idx);
@@ -93,6 +150,10 @@ export function exportTranscript(
   if (video.durationSec > 0) meta.push(`- 时长：${formatTime(video.durationSec)}`);
   if (video.sourceUrl) meta.push(`- 链接：${video.sourceUrl}`);
   md.push(...meta, '');
+
+  if (video.aiSummary) {
+    md.push(...renderAiSummarySection(video), '---', '', '## 完整逐字稿', '');
+  }
 
   video.segments.forEach((seg, idx) => {
     const ch = chapterMap.get(idx);

@@ -24,6 +24,7 @@ import {
   extractFromUrl,
   type ExtractedMediaResult,
 } from './services/summarizeRunner';
+import { generateVideoSummaryAndChapters } from './services/summarize';
 import { translateSegmentsBatch } from './services/translate';
 import type { LibraryStore } from './storage';
 
@@ -237,6 +238,8 @@ export async function startUrlImportJob(options: {
         channel: extracted.channel,
         thumbnailUrl: extracted.thumbnailUrl,
         chapters: extracted.chapters,
+        chaptersSource:
+          extracted.chapters && extracted.chapters.length > 0 ? 'native' : undefined,
         sourceType: extracted.sourceType,
         sourceLabel: extracted.sourceLabel,
         sourceUrl: extracted.sourceUrl,
@@ -247,6 +250,7 @@ export async function startUrlImportJob(options: {
         language: extracted.language,
         isTranslated: false,
         translatedCount: 0,
+        isSummarized: false,
         timestampSource: extracted.timestampSource,
         durationSec: extracted.durationSec,
         lastPositionSec: existingRecord?.lastPositionSec ?? 0,
@@ -469,6 +473,104 @@ export async function startTranslateJob(options: {
         jobManager.failJob(
           job.id,
           formatDetailedError(err, '字幕翻译失败'),
+        );
+      }
+    }
+  })();
+
+  return Response.json({ job }, { status: 202 });
+}
+
+export async function startSummarizeJob(options: {
+  videoId: string;
+  force?: boolean;
+  regenerateChapters?: boolean;
+  store: LibraryStore;
+  jobManager: JobManager;
+  summarizeFn?: typeof generateVideoSummaryAndChapters;
+}): Promise<Response> {
+  const {
+    videoId,
+    force = false,
+    regenerateChapters = false,
+    store,
+    jobManager,
+    summarizeFn = generateVideoSummaryAndChapters,
+  } = options;
+
+  const video = store.getVideo(videoId);
+  if (!video) {
+    return Response.json({ error: '未找到该视频记录' }, { status: 404 });
+  }
+
+  if (!force && !regenerateChapters && video.aiSummary) {
+    return Response.json(
+      { alreadySummarized: true, video },
+      { status: 200 },
+    );
+  }
+
+  const llmConfig = store.getResolvedLlmConfig();
+  const publicConfig = store.getPublicLlmConfig();
+  if (!llmConfig || !publicConfig.isConfigured) {
+    return Response.json(
+      {
+        error: '请先在顶栏“设置”中配置可用的大模型接口',
+        code: 'LLM_NOT_CONFIGURED',
+      },
+      { status: 400 },
+    );
+  }
+
+  const nativeChapters =
+    video.nativeChapters && video.nativeChapters.length > 0
+      ? video.nativeChapters
+      : video.chapters &&
+          video.chapters.length > 0 &&
+          video.chaptersSource !== 'ai'
+        ? video.chapters
+        : undefined;
+
+  const willGenerateChapters =
+    regenerateChapters || !nativeChapters || nativeChapters.length === 0;
+
+  const { job, signal } = jobManager.createJob(
+    'summarize',
+    video.title,
+    willGenerateChapters
+      ? '正在分析逐字稿与自动分章…'
+      : '正在生成 AI 精读总结…',
+  );
+  jobManager.updateJob(job.id, {
+    videoId,
+    progress: 12,
+  });
+
+  void (async () => {
+    try {
+      const result = await summarizeFn({
+        title: video.title,
+        channel: video.channel,
+        durationSec: video.durationSec,
+        segments: video.segments,
+        nativeChapters,
+        regenerateChapters,
+        config: llmConfig,
+        signal,
+        onProgress: (stageIndex, stageLabel, progress) => {
+          jobManager.updateJob(job.id, { stageIndex, stageLabel, progress });
+        },
+      });
+
+      if (jobManager.isCancelled(job.id)) return;
+
+      store.updateAiSummary(videoId, result);
+      jobManager.completeJob(job.id, videoId);
+    } catch (err) {
+      if (!jobManager.isCancelled(job.id)) {
+        jobManager.failJob(
+          job.id,
+          formatDetailedError(err, 'AI 精读总结生成失败'),
         );
       }
     }

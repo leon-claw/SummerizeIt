@@ -1,6 +1,14 @@
 'use client';
 
-import { ExternalLink, Headphones, ListTree, Pause, Play } from 'lucide-react';
+import {
+  ExternalLink,
+  Headphones,
+  ListTree,
+  Loader2,
+  Pause,
+  Play,
+  Sparkles,
+} from 'lucide-react';
 import {
   forwardRef,
   useEffect,
@@ -10,6 +18,7 @@ import {
   useState,
 } from 'react';
 import { formatTime, type VideoDetail } from '@summarizeit/shared';
+import { withBasePath } from '../api/client';
 
 export interface VideoPlayerHandle {
   seekTo: (sec: number) => void;
@@ -24,6 +33,8 @@ export interface SyncStatus {
 
 interface VideoPlayerProps {
   video: VideoDetail;
+  demoMode?: boolean;
+  isSummarizing?: boolean;
   currentTime: number;
   initialSeekSec: number;
   isPlaying: boolean;
@@ -33,6 +44,7 @@ interface VideoPlayerProps {
   onTimeUpdate: (timeSec: number) => void;
   onPlayingChange: (playing: boolean) => void;
   onSelectChapter: (startSec: number) => void;
+  onAutoGenerateChapters?: () => void;
 }
 
 interface YTPlayerInstance {
@@ -98,6 +110,8 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
   function VideoPlayer(
     {
       video,
+      demoMode = false,
+      isSummarizing = false,
       currentTime,
       initialSeekSec,
       isPlaying,
@@ -107,6 +121,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
       onTimeUpdate,
       onPlayingChange,
       onSelectChapter,
+      onAutoGenerateChapters,
     },
     ref,
   ) {
@@ -124,7 +139,11 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
     const [ytReady, setYtReady] = useState(false);
 
     const isYouTube = Boolean(video.youtubeVideoId);
-    const isNativeMedia = !isYouTube && Boolean(video.mediaUrl);
+    const resolvedMediaUrl = video.mediaUrl ? withBasePath(video.mediaUrl) : undefined;
+    const resolvedPosterUrl = video.thumbnailUrl
+      ? withBasePath(video.thumbnailUrl)
+      : undefined;
+    const isNativeMedia = !isYouTube && Boolean(resolvedMediaUrl);
     const isAudioOnly =
       isNativeMedia &&
       video.sourceType === 'local' &&
@@ -298,8 +317,8 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
                 ref={(node) => {
                   videoElRef.current = node;
                 }}
-                key={video.mediaUrl}
-                src={video.mediaUrl}
+                key={resolvedMediaUrl}
+                src={resolvedMediaUrl}
                 controls
                 preload="metadata"
                 onLoadedMetadata={() => {
@@ -335,9 +354,9 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
               ref={(node) => {
                 videoElRef.current = node;
               }}
-              key={video.mediaUrl}
-              src={video.mediaUrl}
-              poster={video.thumbnailUrl}
+              key={resolvedMediaUrl}
+              src={resolvedMediaUrl}
+              poster={resolvedPosterUrl}
               controls
               playsInline
               preload="metadata"
@@ -472,17 +491,44 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
           </div>
         </div>
 
-        {/* Interactive Chapter Outline (shown when video has chapters) */}
-        {chapters.length > 0 && (
+        {/* Interactive Chapter Outline (with AI auto-chapter action) */}
+        {chapters.length > 0 ? (
           <div className="mt-4 hidden min-h-0 flex-1 flex-col border-t border-[#E6E0D5] pt-3.5 lg:flex">
-            <div className="mb-2 flex shrink-0 items-center justify-between text-[12px] text-[#645E55]">
-              <span className="inline-flex items-center gap-1.5 font-medium">
+            <div className="mb-2 flex shrink-0 items-center justify-between gap-2 text-[12px] text-[#645E55]">
+              <div className="flex items-center gap-1.5">
                 <ListTree className="h-3.5 w-3.5 text-[#968E82]" />
-                <span>章节目录</span>
-              </span>
-              <span className="font-tabular text-[11px] text-[#968E82]">
-                {chapters.length}
-              </span>
+                <span className="font-medium">章节目录</span>
+                {video.chaptersSource === 'ai' && (
+                  <span className="rounded bg-[#F7EBE4] px-1.5 py-0.5 text-[10px] leading-none font-medium text-[#A65D37]">
+                    AI
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                {!demoMode && onAutoGenerateChapters && (
+                  <button
+                    type="button"
+                    disabled={isSummarizing}
+                    onClick={onAutoGenerateChapters}
+                    title={
+                      video.chaptersSource === 'ai'
+                        ? '使用 AI 重新划分章节'
+                        : '使用 AI 重新划分章节（保留原章节备份）'
+                    }
+                    className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-[#968E82] transition-colors hover:bg-[#F3EFE7] hover:text-[#A65D37] disabled:opacity-50"
+                  >
+                    {isSummarizing ? (
+                      <Loader2 className="h-3 w-3 animate-spin text-[#A65D37]" />
+                    ) : (
+                      <Sparkles className="h-3 w-3" />
+                    )}
+                    <span>{isSummarizing ? '生成中' : 'AI 分章'}</span>
+                  </button>
+                )}
+                <span className="font-tabular text-[11px] text-[#968E82]">
+                  {chapters.length}
+                </span>
+              </div>
             </div>
 
             <nav
@@ -493,7 +539,7 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
                 const active = idx === activeChapterIdx;
                 return (
                   <button
-                    key={`${chapter.startSec}-${chapter.title}`}
+                    key={`${chapter.startSec}-${chapter.title}-${idx}`}
                     type="button"
                     onClick={() => onSelectChapter(chapter.startSec)}
                     className={`relative flex w-full items-baseline gap-2.5 rounded-sm px-2.5 py-1.5 text-left text-[13px] transition-colors ${
@@ -521,6 +567,29 @@ export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
               })}
             </nav>
           </div>
+        ) : (
+          !demoMode &&
+          onAutoGenerateChapters && (
+            <div className="mt-4 hidden shrink-0 items-center justify-between border-t border-[#E6E0D5] pt-3.5 text-[12px] lg:flex">
+              <span className="inline-flex items-center gap-1.5 text-[#968E82]">
+                <ListTree className="h-3.5 w-3.5" />
+                <span>暂无章节目录</span>
+              </span>
+              <button
+                type="button"
+                disabled={isSummarizing}
+                onClick={onAutoGenerateChapters}
+                className="inline-flex items-center gap-1 rounded px-2 py-1 text-[12px] font-medium text-[#A65D37] transition-colors hover:bg-[#F7EBE4] disabled:opacity-60"
+              >
+                {isSummarizing ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" />
+                )}
+                <span>{isSummarizing ? 'AI 分章中…' : 'AI 自动分章'}</span>
+              </button>
+            </div>
+          )
         )}
       </aside>
     );

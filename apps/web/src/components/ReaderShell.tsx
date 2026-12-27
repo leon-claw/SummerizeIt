@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   LlmConfigInput,
   LlmConfigPublic,
+  SummarizeVideoRequest,
   TranscriptLangMode,
   VideoDetail,
 } from '@summarizeit/shared';
@@ -14,7 +15,9 @@ import {
   fetchJob,
   fetchVideoDetail,
   reextractVideo,
+  restoreNativeChapters,
   saveLlmConfig,
+  triggerSummarize,
   triggerTranslation,
 } from '../api/client';
 import { ModelConfigModal } from './ModelConfigModal';
@@ -39,6 +42,8 @@ export function ReaderShell({
   const [isModelModalOpen, setIsModelModalOpen] = useState(false);
   const [modelPromptReason, setModelPromptReason] = useState<string | null>(null);
   const [pendingLangMode, setPendingLangMode] = useState<TranscriptLangMode | null>(null);
+  const [pendingSummarizeOpts, setPendingSummarizeOpts] =
+    useState<SummarizeVideoRequest | null>(null);
 
   const [langMode, setLangMode] = useState<TranscriptLangMode>('original');
   const [isTranslating, setIsTranslating] = useState(false);
@@ -50,6 +55,12 @@ export function ReaderShell({
   const [totalCount, setTotalCount] = useState(initialVideo.segments.length);
   const [translationError, setTranslationError] = useState<string | null>(null);
 
+  const [isSummarizing, setIsSummarizing] = useState(false);
+  const [summarizeJobId, setSummarizeJobId] = useState<string | null>(null);
+  const [summarizeStageLabel, setSummarizeStageLabel] = useState('');
+  const [summarizeProgress, setSummarizeProgress] = useState(0);
+  const [summarizeError, setSummarizeError] = useState<string | null>(null);
+
   const [isReextracting, setIsReextracting] = useState(false);
   const [reextractJobId, setReextractJobId] = useState<string | null>(null);
   const [reextractLabel, setReextractLabel] = useState('');
@@ -57,6 +68,7 @@ export function ReaderShell({
   const [reextractError, setReextractError] = useState<string | null>(null);
 
   const translatePollRef = useRef<number | null>(null);
+  const summarizePollRef = useRef<number | null>(null);
   const reextractPollRef = useRef<number | null>(null);
   const lastFetchedTranslatedCountRef = useRef<number>(
     initialVideo.translatedCount ?? 0,
@@ -66,6 +78,13 @@ export function ReaderShell({
     if (translatePollRef.current !== null) {
       window.clearInterval(translatePollRef.current);
       translatePollRef.current = null;
+    }
+  }, []);
+
+  const stopSummarizePoll = useCallback(() => {
+    if (summarizePollRef.current !== null) {
+      window.clearInterval(summarizePollRef.current);
+      summarizePollRef.current = null;
     }
   }, []);
 
@@ -79,9 +98,10 @@ export function ReaderShell({
   useEffect(() => {
     return () => {
       stopTranslatePoll();
+      stopSummarizePoll();
       stopReextractPoll();
     };
-  }, [stopTranslatePoll, stopReextractPoll]);
+  }, [stopTranslatePoll, stopSummarizePoll, stopReextractPoll]);
 
   const startTranslation = useCallback(
     async (targetVideo: VideoDetail, desiredMode: TranscriptLangMode) => {
@@ -210,11 +230,127 @@ export function ReaderShell({
     }
   }, [stopTranslatePoll, translateJobId]);
 
+  const startSummarize = useCallback(
+    async (targetVideo: VideoDetail, options: SummarizeVideoRequest = {}) => {
+      stopSummarizePoll();
+      setSummarizeError(null);
+      setIsSummarizing(true);
+      setSummarizeProgress(10);
+      setSummarizeStageLabel(
+        options.regenerateChapters || !targetVideo.chapters?.length
+          ? '正在分析逐字稿与自动分章…'
+          : '正在生成 AI 精读总结…',
+      );
+
+      try {
+        const res = await triggerSummarize(targetVideo.id, options);
+        if (res.alreadySummarized) {
+          setVideo(res.video);
+          setIsSummarizing(false);
+          setSummarizeProgress(100);
+          return;
+        }
+
+        setSummarizeJobId(res.job.id);
+        setSummarizeStageLabel(res.job.stageLabel || '正在生成 AI 精读总结…');
+        setSummarizeProgress(Math.max(10, res.job.progress));
+
+        summarizePollRef.current = window.setInterval(() => {
+          void (async () => {
+            try {
+              const job = await fetchJob(res.job.id);
+              setSummarizeStageLabel(job.stageLabel || '正在生成 AI 精读总结…');
+              setSummarizeProgress(job.progress);
+
+              if (job.status === 'completed') {
+                stopSummarizePoll();
+                const updated = await fetchVideoDetail(targetVideo.id);
+                setVideo(updated);
+                setSummarizeProgress(100);
+                setIsSummarizing(false);
+                setSummarizeJobId(null);
+              } else if (job.status === 'failed' || job.status === 'cancelled') {
+                stopSummarizePoll();
+                setIsSummarizing(false);
+                setSummarizeJobId(null);
+                if (job.status === 'failed') {
+                  setSummarizeError(job.error || 'AI 精读总结生成失败');
+                }
+              }
+            } catch (err) {
+              stopSummarizePoll();
+              setIsSummarizing(false);
+              setSummarizeJobId(null);
+              setSummarizeError(
+                err instanceof Error ? err.message : '精读任务状态查询失败',
+              );
+            }
+          })();
+        }, 850);
+      } catch (err) {
+        setIsSummarizing(false);
+        setSummarizeJobId(null);
+        setSummarizeError(
+          err instanceof Error ? err.message : '发起 AI 精读总结失败',
+        );
+      }
+    },
+    [stopSummarizePoll],
+  );
+
+  const handleTriggerSummarize = useCallback(
+    (options: SummarizeVideoRequest = {}) => {
+      if (isSummarizing) return;
+
+      if (demoMode) {
+        setSummarizeError('演示模式仅展示已内置精读总结，本地部署后可接入大模型实时生成');
+        return;
+      }
+
+      if (!llmConfig.isConfigured) {
+        setPendingLangMode(null);
+        setPendingSummarizeOpts(options);
+        setModelPromptReason('请先配置 OpenAI 兼容模型以启用 AI 精读总结与自动分章');
+        setIsModelModalOpen(true);
+        return;
+      }
+
+      void startSummarize(video, options);
+    },
+    [isSummarizing, demoMode, llmConfig.isConfigured, startSummarize, video],
+  );
+
+  const handleCancelSummarize = useCallback(async () => {
+    stopSummarizePoll();
+    const id = summarizeJobId;
+    setIsSummarizing(false);
+    setSummarizeJobId(null);
+    if (id) {
+      await cancelJob(id).catch(() => {});
+    }
+  }, [stopSummarizePoll, summarizeJobId]);
+
+  const handleRestoreNativeChapters = useCallback(async () => {
+    if (demoMode) return;
+    setSummarizeError(null);
+    try {
+      const restored = await restoreNativeChapters(video.id);
+      setVideo(restored);
+    } catch (err) {
+      setSummarizeError(
+        err instanceof Error ? err.message : '恢复原生章节失败',
+      );
+    }
+  }, [demoMode, video.id]);
+
   const handleReextract = useCallback(async () => {
     if (!video.sourceUrl || isReextracting) return;
     stopReextractPoll();
     stopTranslatePoll();
+    stopSummarizePoll();
     setIsTranslating(false);
+    setIsSummarizing(false);
+    setSummarizeError(null);
     setReextractError(null);
     setIsReextracting(true);
     setReextractProgress(8);
@@ -261,7 +397,14 @@ export function ReaderShell({
       setReextractJobId(null);
       setReextractError(err instanceof Error ? err.message : '发起重新提取失败');
     }
-  }, [video.id, video.sourceUrl, isReextracting, stopReextractPoll, stopTranslatePoll]);
+  }, [
+    video.id,
+    video.sourceUrl,
+    isReextracting,
+    stopReextractPoll,
+    stopTranslatePoll,
+    stopSummarizePoll,
+  ]);
 
   const handleCancelReextract = useCallback(async () => {
     stopReextractPoll();
@@ -284,15 +427,20 @@ export function ReaderShell({
         const mode = pendingLangMode;
         setPendingLangMode(null);
         await startTranslation(video, mode);
+      } else if (pendingSummarizeOpts && saved.isConfigured) {
+        const opts = pendingSummarizeOpts;
+        setPendingSummarizeOpts(null);
+        await startSummarize(video, opts);
       }
     },
-    [pendingLangMode, video, startTranslation],
+    [pendingLangMode, pendingSummarizeOpts, video, startTranslation, startSummarize],
   );
 
   const handleClearModelConfig = useCallback(async () => {
     const cleared = await clearLlmConfig();
     setLlmConfig(cleared);
     setPendingLangMode(null);
+    setPendingSummarizeOpts(null);
   }, []);
 
   return (
@@ -368,9 +516,17 @@ export function ReaderShell({
         translatedCount={translatedCount}
         totalCount={totalCount}
         translationError={translationError}
+        isSummarizing={isSummarizing}
+        summarizeStageLabel={summarizeStageLabel}
+        summarizeProgress={summarizeProgress}
+        summarizeError={summarizeError}
         onChangeLangMode={handleChangeLangMode}
         onCancelTranslation={() => void handleCancelTranslation()}
         onDismissTranslationError={() => setTranslationError(null)}
+        onTriggerSummarize={handleTriggerSummarize}
+        onCancelSummarize={() => void handleCancelSummarize()}
+        onDismissSummarizeError={() => setSummarizeError(null)}
+        onRestoreNativeChapters={() => void handleRestoreNativeChapters()}
       />
 
       {!demoMode && (
@@ -382,6 +538,7 @@ export function ReaderShell({
             setIsModelModalOpen(false);
             setModelPromptReason(null);
             setPendingLangMode(null);
+            setPendingSummarizeOpts(null);
           }}
           onSave={handleSaveModelConfig}
           onClear={handleClearModelConfig}

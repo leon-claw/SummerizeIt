@@ -8,7 +8,10 @@ export interface YouTubeRichMetadata {
   channel?: string;
   thumbnailUrl?: string;
   durationSec?: number;
+  language?: string;
   chapters?: VideoChapter[];
+  subtitleLangs?: string[];
+  autoCaptionLangs?: string[];
 }
 
 export function resolveYtDlpBinary(
@@ -71,6 +74,9 @@ function buildProxyEnv(proxyUrl?: string): NodeJS.ProcessEnv {
     env.HTTPS_PROXY = trimmed;
     env.HTTP_PROXY = trimmed;
     env.ALL_PROXY = trimmed;
+    env.https_proxy = trimmed;
+    env.http_proxy = trimmed;
+    env.all_proxy = trimmed;
     env.NODE_USE_ENV_PROXY = '1';
   } else if (
     env.HTTPS_PROXY ||
@@ -157,11 +163,16 @@ export async function fetchYouTubeMetadata(
 ): Promise<YouTubeRichMetadata> {
   const fallbackThumb = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
   try {
+    const args = ['--no-warnings', '--no-playlist', '--dump-single-json', '--skip-download'];
+    if (proxyUrl?.trim()) {
+      args.push('--proxy', proxyUrl.trim());
+    }
+    args.push(url);
     const res = await spawnText(
       resolveYtDlpBinary(),
-      ['--no-warnings', '--no-playlist', '--dump-single-json', '--skip-download', url],
+      args,
       {
-        timeoutMs: 18_000,
+        timeoutMs: 25_000,
         env: buildProxyEnv(proxyUrl),
         signal,
       },
@@ -177,11 +188,14 @@ export async function fetchYouTubeMetadata(
       uploader?: string;
       thumbnail?: string;
       duration?: number;
+      language?: string;
       chapters?: Array<{
         start_time?: number;
         end_time?: number;
         title?: string;
       }>;
+      subtitles?: Record<string, unknown>;
+      automatic_captions?: Record<string, unknown>;
     };
 
     const chapters: VideoChapter[] = Array.isArray(raw.chapters)
@@ -202,6 +216,15 @@ export async function fetchYouTubeMetadata(
           }))
       : [];
 
+    const subtitleLangs =
+      raw.subtitles && typeof raw.subtitles === 'object'
+        ? Object.keys(raw.subtitles).filter((k) => k !== 'live_chat')
+        : [];
+    const autoCaptionLangs =
+      raw.automatic_captions && typeof raw.automatic_captions === 'object'
+        ? Object.keys(raw.automatic_captions).filter((k) => k !== 'live_chat')
+        : [];
+
     return {
       title: raw.title?.trim() || undefined,
       channel: (raw.channel || raw.uploader || '').trim() || undefined,
@@ -210,7 +233,10 @@ export async function fetchYouTubeMetadata(
         typeof raw.duration === 'number' && raw.duration > 0
           ? Math.round(raw.duration)
           : undefined,
+      language: raw.language?.trim() || undefined,
       chapters: chapters.length > 0 ? chapters : undefined,
+      ...(subtitleLangs.length > 0 ? { subtitleLangs } : {}),
+      ...(autoCaptionLangs.length > 0 ? { autoCaptionLangs } : {}),
     };
   } catch {
     return { thumbnailUrl: fallbackThumb };

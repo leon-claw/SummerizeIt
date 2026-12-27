@@ -120,11 +120,15 @@ function extractDiagnosticsError(
     .join(' | ');
   const isNetworkFailure = networkRe.test(rawCombined);
 
-  const reasonMatch = rawCombined.match(/(fetch failed:\s*[^)]+|E[A-Z_]+)/i);
+  const reasonMatch =
+    rawCombined.match(/fetch failed:\s*[^)|]+/i) ??
+    rawCombined.match(
+      /\bE(?:CONNRESET|TIMEDOUT|NOTFOUND|CONNREFUSED|HOSTUNREACH|PIPE|AI_AGAIN)\b/,
+    );
   const headline =
     customHeadline ??
     (isNetworkFailure
-      ? `提取失败：无法访问视频链接（${reasonMatch?.[1]?.trim() ?? '网络请求失败'}）`
+      ? `提取失败：无法访问视频链接（${reasonMatch?.[0]?.trim() ?? '网络请求失败'}）`
       : '提取失败：未获取到可用字幕或可提取文本');
 
   const lines: string[] = [headline];
@@ -537,6 +541,9 @@ export function buildSummarizeEnv(
     env.HTTPS_PROXY = explicitProxy;
     env.HTTP_PROXY = explicitProxy;
     env.ALL_PROXY = explicitProxy;
+    env.https_proxy = explicitProxy;
+    env.http_proxy = explicitProxy;
+    env.all_proxy = explicitProxy;
     env.NODE_USE_ENV_PROXY = '1';
     return env;
   }
@@ -549,6 +556,8 @@ export function buildSummarizeEnv(
   if (!hasHttpProxy && /^https?:\/\//i.test(allProxy)) {
     env.HTTPS_PROXY = allProxy;
     env.HTTP_PROXY = allProxy;
+    env.https_proxy = allProxy;
+    env.http_proxy = allProxy;
   }
 
   if (hasHttpProxy || allProxy) {
@@ -556,6 +565,160 @@ export function buildSummarizeEnv(
   }
 
   return env;
+}
+
+export interface PickedYouTubeSubtitleTrack {
+  lang: string;
+  isAuto: boolean;
+}
+
+export function pickBestYouTubeSubtitleLang(
+  manualLangs?: string[],
+  autoLangs?: string[],
+  titleHint = '',
+  videoLanguage?: string,
+): PickedYouTubeSubtitleTrack | null {
+  const cleanManual = (manualLangs ?? []).filter(
+    (l) => Boolean(l) && l !== 'live_chat',
+  );
+  const cleanAuto = (autoLangs ?? []).filter(
+    (l) => Boolean(l) && l !== 'live_chat',
+  );
+
+  const preferCjk = hasCjkCharacters(titleHint);
+  const normVideoLang = (videoLanguage ?? '').trim().toLowerCase();
+  const videoLangBase = normVideoLang.split(/[-_]/)[0] || '';
+
+  const matchByVideoLang = (langs: string[], preferOrig: boolean): string | null => {
+    if (!normVideoLang) return null;
+    if (preferOrig) {
+      const exactOrig = langs.find(
+        (l) => l.toLowerCase() === `${normVideoLang}-orig`,
+      );
+      if (exactOrig) return exactOrig;
+      const baseOrig = langs.find(
+        (l) =>
+          l.toLowerCase() === `${videoLangBase}-orig` ||
+          new RegExp(`^${videoLangBase}[-_].*-orig$`, 'i').test(l),
+      );
+      if (baseOrig) return baseOrig;
+    }
+    const exact = langs.find((l) => l.toLowerCase() === normVideoLang);
+    if (exact) return exact;
+    const baseExact = langs.find((l) => l.toLowerCase() === videoLangBase);
+    if (baseExact) return baseExact;
+    const basePrefix = langs.find((l) =>
+      l.toLowerCase().startsWith(`${videoLangBase}-`),
+    );
+    return basePrefix ?? null;
+  };
+
+  if (cleanManual.length > 0) {
+    const priorities = preferCjk
+      ? [
+          /^zh-hans$/i,
+          /^zh-cn$/i,
+          /^zh$/i,
+          /^zh-hant$/i,
+          /^zh/i,
+          /^en-orig$/i,
+          /^en$/i,
+          /^en-/i,
+        ]
+      : [
+          /^en-orig$/i,
+          /^en$/i,
+          /^en-(us|gb)$/i,
+          /^en/i,
+          /^zh-hans$/i,
+          /^zh/i,
+        ];
+    for (const pattern of priorities) {
+      const hit = cleanManual.find((l) => pattern.test(l));
+      if (hit) return { lang: hit, isAuto: false };
+    }
+    const langMatch = matchByVideoLang(cleanManual, false);
+    if (langMatch) return { lang: langMatch, isAuto: false };
+    return { lang: cleanManual[0], isAuto: false };
+  }
+
+  if (cleanAuto.length > 0) {
+    // 1. Match the video's reported original audio language (prefers *-orig to avoid 429 on translated tracks)
+    const langMatch = matchByVideoLang(cleanAuto, true);
+    if (langMatch) return { lang: langMatch, isAuto: true };
+
+    // 2. If there is only a single *-orig track, it is unambiguously the original spoken track
+    const origTracks = cleanAuto.filter((l) => /-orig$/i.test(l));
+    if (origTracks.length === 1) {
+      return { lang: origTracks[0], isAuto: true };
+    }
+
+    // 3. Otherwise prefer zh/en *-orig before generic zh/en tracks
+    const origPriorities = preferCjk
+      ? [/^zh.*-orig$/i, /^en.*-orig$/i]
+      : [/^en.*-orig$/i, /^zh.*-orig$/i];
+    for (const pattern of origPriorities) {
+      const hit = origTracks.find((l) => pattern.test(l));
+      if (hit) return { lang: hit, isAuto: true };
+    }
+
+    const priorities = preferCjk
+      ? [/^zh-hans$/i, /^zh-cn$/i, /^zh$/i, /^zh/i, /^en$/i, /^en-/i]
+      : [/^en$/i, /^en-(us|gb)$/i, /^en/i, /^zh-hans$/i, /^zh/i];
+    for (const pattern of priorities) {
+      const hit = cleanAuto.find((l) => pattern.test(l));
+      if (hit) return { lang: hit, isAuto: true };
+    }
+    return { lang: cleanAuto[0], isAuto: true };
+  }
+
+  return null;
+}
+
+export async function fetchYouTubeSubtitlesWithYtDlp(options: {
+  url: string;
+  lang: string;
+  isAuto: boolean;
+  chapters?: VideoChapter[];
+  proxyUrl?: string;
+  signal?: AbortSignal;
+}): Promise<TranscriptSegment[]> {
+  const { url, lang, isAuto, chapters, proxyUrl, signal } = options;
+  const tempDir = mkdtempSync(join(tmpdir(), 'summarizeit-yt-sub-'));
+  try {
+    const args = [
+      '--no-warnings',
+      '--no-playlist',
+      '--skip-download',
+      isAuto ? '--write-auto-subs' : '--write-subs',
+      '--sub-format',
+      'vtt/srt',
+      '--sub-langs',
+      lang,
+      '-o',
+      join(tempDir, 'sub.%(ext)s'),
+    ];
+    if (proxyUrl?.trim()) {
+      args.push('--proxy', proxyUrl.trim());
+    }
+    args.push(url);
+
+    await runCommand(resolveYtDlpBinary(), args, {
+      signal,
+      timeoutMs: 40_000,
+      env: buildSummarizeEnv(null, proxyUrl),
+    });
+
+    const subFile = readdirSync(tempDir).find((f) => /\.(vtt|srt)$/i.test(f));
+    if (!subFile) return [];
+
+    const rawContent = readFileSync(join(tempDir, subFile), 'utf8');
+    const cues = parseWebVttOrSrt(rawContent);
+    if (cues.length === 0) return [];
+    return mergeSegmentsIntoParagraphs(cues, chapters);
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
 }
 
 async function transcribeYouTubeAudioFallback(options: {
@@ -581,17 +744,21 @@ async function transcribeYouTubeAudioFallback(options: {
   const tempDir = mkdtempSync(join(tmpdir(), 'summarizeit-yt-asr-'));
   try {
     onStage?.(1, '该视频无字幕，正在下载音轨用于本地识别', 42);
+    const ytDlpAudioArgs = [
+      '--no-warnings',
+      '--no-playlist',
+      '-f',
+      'bestaudio[ext=m4a]/bestaudio',
+      '-o',
+      join(tempDir, 'audio.%(ext)s'),
+    ];
+    if (proxyUrl?.trim()) {
+      ytDlpAudioArgs.push('--proxy', proxyUrl.trim());
+    }
+    ytDlpAudioArgs.push(url);
     await runCommand(
       resolveYtDlpBinary(),
-      [
-        '--no-warnings',
-        '--no-playlist',
-        '-f',
-        'bestaudio[ext=m4a]/bestaudio',
-        '-o',
-        join(tempDir, 'audio.%(ext)s'),
-        url,
-      ],
+      ytDlpAudioArgs,
       {
         signal,
         timeoutMs: 5 * 60_000,
@@ -628,6 +795,7 @@ export async function extractFromUrl(options: {
   signal?: AbortSignal;
   onStage?: (stageIndex: number, stageLabel: string, progress: number) => void;
   transcribeFn?: (opts: LocalAsrTranscribeOptions) => Promise<TranscriptSegment[]>;
+  ytDlpSubtitlesFn?: typeof fetchYouTubeSubtitlesWithYtDlp;
 }): Promise<ExtractedMediaResult> {
   const {
     url,
@@ -637,6 +805,7 @@ export async function extractFromUrl(options: {
     signal,
     onStage,
     transcribeFn = transcribeMediaWithLocalAsr,
+    ytDlpSubtitlesFn = fetchYouTubeSubtitlesWithYtDlp,
   } = options;
   const sourceInfo = classifyUrlSource(url);
 
@@ -683,10 +852,68 @@ export async function extractFromUrl(options: {
 
   const fallbackTitle = new URL(url).hostname + new URL(url).pathname.slice(0, 32);
 
+  const tryYouTubeYtDlpSubtitleFallback = async (
+    titleHint: string,
+  ): Promise<{ result: ExtractedMediaResult | null; error?: string }> => {
+    if (!sourceInfo.youtubeVideoId || !ytMeta?.title) {
+      return { result: null };
+    }
+    const picked = pickBestYouTubeSubtitleLang(
+      ytMeta.subtitleLangs,
+      ytMeta.autoCaptionLangs,
+      titleHint,
+      ytMeta.language,
+    );
+    if (!picked) return { result: null };
+
+    onStage?.(1, '正在通过 yt-dlp 提取 YouTube 字幕', 64);
+    try {
+      const subSegments = await ytDlpSubtitlesFn({
+        url,
+        lang: picked.lang,
+        isAuto: picked.isAuto,
+        chapters: ytMeta.chapters,
+        proxyUrl,
+        signal,
+      });
+      if (subSegments.length === 0) {
+        return { result: null, error: `yt-dlp 未解析到有效字幕段落 (${picked.lang})` };
+      }
+
+      return {
+        result: {
+          title: titleHint,
+          channel: ytMeta.channel,
+          thumbnailUrl: ytMeta.thumbnailUrl,
+          chapters: ytMeta.chapters,
+          sourceType: sourceInfo.sourceType,
+          sourceLabel: sourceInfo.sourceLabel,
+          sourceUrl: url,
+          youtubeVideoId: sourceInfo.youtubeVideoId,
+          language: detectPrimaryLanguage(subSegments),
+          timestampSource: 'exact',
+          durationSec:
+            ytMeta.durationSec ||
+            Math.ceil(subSegments[subSegments.length - 1]?.endSec ?? 60),
+          segments: subSegments,
+          coverTone: pickCoverTone(sourceInfo.sourceType),
+        },
+      };
+    } catch (err) {
+      return {
+        result: null,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+  };
+
   if (cliError) {
     if (signal?.aborted) throw cliError;
-    // If YouTube metadata succeeded (network is healthy) but web caption CLI failed, try local ASR audio fallback
+    // If YouTube metadata succeeded via yt-dlp, try yt-dlp subtitles first before local Whisper ASR
     if (sourceInfo.youtubeVideoId && ytMeta?.title) {
+      const subFallback = await tryYouTubeYtDlpSubtitleFallback(ytMeta.title);
+      if (subFallback.result) return subFallback.result;
+
       const asrSegments = await transcribeYouTubeAudioFallback({
         url,
         titleHint: ytMeta.title,
@@ -736,40 +963,49 @@ export async function extractFromUrl(options: {
       ytMeta?.chapters,
     );
   } catch (err) {
-    // YouTube video without captions (not a network failure): fall back seamlessly to local ASR!
-    if (
-      sourceInfo.youtubeVideoId &&
-      err instanceof ExtractionError &&
-      err.code === 'UNSUPPORTED_URL'
-    ) {
-      const titleHint = ytMeta?.title || payload.extracted?.title?.trim() || fallbackTitle;
-      const asrSegments = await transcribeYouTubeAudioFallback({
-        url,
-        titleHint,
-        chapters: ytMeta?.chapters,
-        proxyUrl,
-        asrModelPath,
-        signal,
-        onStage,
-        transcribeFn,
-      });
-      return {
-        title: titleHint,
-        channel: ytMeta?.channel,
-        thumbnailUrl: ytMeta?.thumbnailUrl,
-        chapters: ytMeta?.chapters,
-        sourceType: sourceInfo.sourceType,
-        sourceLabel: sourceInfo.sourceLabel,
-        sourceUrl: url,
-        youtubeVideoId: sourceInfo.youtubeVideoId,
-        language: detectPrimaryLanguage(asrSegments),
-        timestampSource: 'exact',
-        durationSec:
-          ytMeta?.durationSec ||
-          Math.ceil(asrSegments[asrSegments.length - 1]?.endSec ?? 60),
-        segments: asrSegments,
-        coverTone: pickCoverTone(sourceInfo.sourceType),
-      };
+    // When YouTube web fetch fails (e.g. Node ECONNRESET through proxy) OR has no captions,
+    // first try yt-dlp subtitle download (no Whisper needed), then fall back to local ASR.
+    if (sourceInfo.youtubeVideoId && ytMeta?.title) {
+      const titleHint = ytMeta.title || payload.extracted?.title?.trim() || fallbackTitle;
+      const subFallback = await tryYouTubeYtDlpSubtitleFallback(titleHint);
+      if (subFallback.result) return subFallback.result;
+
+      if (err instanceof ExtractionError && err.code === 'UNSUPPORTED_URL') {
+        const asrSegments = await transcribeYouTubeAudioFallback({
+          url,
+          titleHint,
+          chapters: ytMeta.chapters,
+          proxyUrl,
+          asrModelPath,
+          signal,
+          onStage,
+          transcribeFn,
+        });
+        return {
+          title: titleHint,
+          channel: ytMeta.channel,
+          thumbnailUrl: ytMeta.thumbnailUrl,
+          chapters: ytMeta.chapters,
+          sourceType: sourceInfo.sourceType,
+          sourceLabel: sourceInfo.sourceLabel,
+          sourceUrl: url,
+          youtubeVideoId: sourceInfo.youtubeVideoId,
+          language: detectPrimaryLanguage(asrSegments),
+          timestampSource: 'exact',
+          durationSec:
+            ytMeta.durationSec ||
+            Math.ceil(asrSegments[asrSegments.length - 1]?.endSec ?? 60),
+          segments: asrSegments,
+          coverTone: pickCoverTone(sourceInfo.sourceType),
+        };
+      }
+
+      if (subFallback.error && err instanceof ExtractionError) {
+        throw new ExtractionError(
+          err.code,
+          `${err.message}\nyt-dlp 字幕回退失败：${subFallback.error}`,
+        );
+      }
     }
     throw err;
   }

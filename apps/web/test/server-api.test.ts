@@ -4,9 +4,11 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { POST as downloadModelRoute } from '../src/app/api/asr/models/download/route';
 import { PUT as putConfigRoute } from '../src/app/api/config/route';
+import { POST as summarizeRoute } from '../src/app/api/videos/[id]/summarize/route';
 import { POST as importUrlRoute } from '../src/app/api/videos/import-url/route';
 import {
   buildMediaRangeResponse,
+  startSummarizeJob,
   startTranslateJob,
   startUrlImportJob,
 } from '../src/server/handlers';
@@ -34,8 +36,16 @@ import {
   buildSummarizeEnv,
   extractFromLocalFile,
   parseSummarizeJsonPayload,
+  pickBestYouTubeSubtitleLang,
   resolveBuiltInSummarizeCliPath,
 } from '../src/server/services/summarizeRunner';
+import {
+  extractJsonObjectFromLlm,
+  generateVideoSummaryAndChapters,
+  normalizeAiSummaryResult,
+  resolveGroundedStartSec,
+  splitTranscriptWindows,
+} from '../src/server/services/summarize';
 import {
   extractTranslationJson,
   translateSegmentsBatch,
@@ -838,5 +848,359 @@ describe('@summarizeit/web server handlers & services', () => {
     jobManager.cancelJob(cancelJobSnap.id);
     await new Promise((r) => setTimeout(r, 30));
     expect(existsSync(join(modelsDir, 'ggml-large-v3-turbo.bin.part'))).toBe(false);
+  });
+
+  it('extracts JSON from reasoning models, grounds timestamps onto real segments, and normalizes AI vs native chapters', () => {
+    const parsed = extractJsonObjectFromLlm<{ tldr: string; count: number }>(
+      `<think>analyzing transcript...</think>\n\`\`\`json\n{"tldr": "核心结论", "count": 3,}\n\`\`\``,
+    );
+    expect(parsed).toEqual({ tldr: '核心结论', count: 3 });
+
+    const segments = [
+      { id: 's0', startSec: 2, endSec: 45, text: '开场介绍背景与动机。' },
+      { id: 's1', startSec: 45, endSec: 130, text: '拆解方法原理。' },
+      { id: 's2', startSec: 130, endSec: 240, text: '实验对比与结论。' },
+    ];
+
+    expect(resolveGroundedStartSec({ segmentIndex: 1 }, segments, 240)).toBe(45);
+    expect(resolveGroundedStartSec({ startSec: 50 }, segments, 240)).toBe(45);
+    expect(resolveGroundedStartSec({ timestamp: '02:12' }, segments, 240)).toBe(130);
+
+    // AI auto-chaptering anchors chapter 0 to 00:00, deduplicates near-identical timestamps, and computes contiguous endSec
+    const aiResult = normalizeAiSummaryResult({
+      payload: {
+        tldr: '一句话导读',
+        overview: '完整概要内容',
+        keywords: ['世界模型', 'JEPA', 'JEPA'],
+        highlights: [
+          { segmentIndex: 2, title: '结论验证', detail: '实验表现优异' },
+          { segmentIndex: 1, title: '方法机制', detail: '核心模块讲解' },
+        ],
+        chapters: [
+          { segmentIndex: 0, title: '背景引入', summary: '交代问题' },
+          { startSec: 8, title: '距离过近重复章', summary: '应去重' },
+          { segmentIndex: 1, title: '核心机制', summary: '拆解核心架构' },
+          { segmentIndex: 2, title: '实验与总结', summary: '给出实验结论' },
+        ],
+        takeaways: ['结论一', '结论二'],
+      },
+      segments,
+      durationSec: 240,
+      shouldGenerateChapters: true,
+      model: 'deepseek-chat',
+      generatedAt: '2026-12-26T12:00:00.000Z',
+    });
+
+    expect(aiResult.chaptersSource).toBe('ai');
+    expect(aiResult.chapters).toEqual([
+      { startSec: 0, endSec: 45, title: '背景引入' },
+      { startSec: 45, endSec: 130, title: '核心机制' },
+      { startSec: 130, endSec: 240, title: '实验与总结' },
+    ]);
+    // Highlights are sorted chronologically
+    expect(aiResult.aiSummary.highlights.map((h) => h.startSec)).toEqual([45, 130]);
+    expect(aiResult.aiSummary.keywords).toEqual(['世界模型', 'JEPA']);
+
+    // Native chapter preservation keeps original titles & times untouched while attaching Chinese digests
+    const nativeResult = normalizeAiSummaryResult({
+      payload: {
+        tldr: '原生章节精读',
+        overview: '概要',
+        highlights: [{ segmentIndex: 1, title: '要点', detail: '说明' }],
+        chapters: [
+          { startSec: 0, title: 'ignored', summary: '第一章中文摘要' },
+          { startSec: 130, title: 'ignored', summary: '第二章中文摘要' },
+        ],
+        takeaways: ['启发'],
+      },
+      segments,
+      durationSec: 240,
+      nativeChapters: [
+        { startSec: 0, endSec: 130, title: 'Intro & Motivation' },
+        { startSec: 130, endSec: 240, title: 'Results' },
+      ],
+      shouldGenerateChapters: false,
+      model: 'deepseek-chat',
+    });
+    expect(nativeResult.chaptersSource).toBe('native');
+    expect(nativeResult.chapters.map((c) => c.title)).toEqual([
+      'Intro & Motivation',
+      'Results',
+    ]);
+    expect(nativeResult.aiSummary.chapterDigests.map((d) => d.summary)).toEqual([
+      '第一章中文摘要',
+      '第二章中文摘要',
+    ]);
+  });
+
+  it('supports single-pass & long-video map-reduce summarization, persists summary.json, backs up & restores native chapters, and enforces DEMO_MODE guard', async () => {
+    const { dir, store, jobManager } = createTestEnv();
+
+    // Verify map-reduce windowing triggers cleanly on long transcripts
+    const longSegments = Array.from({ length: 40 }, (_, i) => ({
+      id: `seg-${i}`,
+      startSec: i * 45,
+      endSec: (i + 1) * 45,
+      text: `第 ${i} 段详细技术内容讲解：${'核心论证与架构细节说明。'.repeat(70)}`,
+    }));
+    const windows = splitTranscriptWindows(longSegments, 16_000);
+    expect(windows.length).toBeGreaterThanOrEqual(2);
+
+    let llmCallCount = 0;
+    const mockLongFetch = (async () => {
+      llmCallCount += 1;
+      const isReduce = llmCallCount > windows.length;
+      const content = isReduce
+        ? JSON.stringify({
+            tldr: '长视频全局导读',
+            overview: '多段汇总后的整体精读概要',
+            keywords: ['长视频', 'MapReduce'],
+            highlights: [
+              { segmentIndex: 2, title: '前半段核心', detail: '要点一' },
+              { segmentIndex: 30, title: '后半段结论', detail: '要点二' },
+            ],
+            chapters: [
+              { segmentIndex: 0, title: '第一部分', summary: '铺垫背景' },
+              { segmentIndex: 20, title: '第二部分', summary: '深入剖析' },
+            ],
+            takeaways: ['长视频自动分块汇总有效。'],
+          })
+        : JSON.stringify({
+            sections: [{ segmentIndex: (llmCallCount - 1) * 10, title: '片段小节', summary: '片段摘要' }],
+            keyPoints: [{ segmentIndex: (llmCallCount - 1) * 10 + 1, title: '片段要点', detail: '细节' }],
+          });
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content } }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }) as typeof fetch;
+
+    const mapReduceRes = await generateVideoSummaryAndChapters({
+      title: '超长架构课',
+      durationSec: 1800,
+      segments: longSegments,
+      config: {
+        source: 'file',
+        preset: 'deepseek',
+        baseUrl: 'https://api.example.com/v1',
+        apiKey: 'sk-test',
+        model: 'deepseek-chat',
+      },
+      fetchImpl: mockLongFetch,
+      retryDelayBaseMs: 5,
+    });
+    expect(llmCallCount).toBe(windows.length + 1);
+    expect(mapReduceRes.chaptersSource).toBe('ai');
+    expect(mapReduceRes.chapters).toHaveLength(2);
+    expect(mapReduceRes.aiSummary.tldr).toBe('长视频全局导读');
+
+    // End-to-end job handler + storage persistence + native chapter backup/restore
+    store.saveVideo({
+      id: 'vid-sum-test',
+      title: '测试原生章节视频',
+      sourceType: 'youtube',
+      sourceLabel: 'YouTube',
+      chapters: [
+        { startSec: 0, endSec: 60, title: 'Original Part 1' },
+        { startSec: 60, endSec: 120, title: 'Original Part 2' },
+      ],
+      chaptersSource: 'native',
+      language: 'en',
+      isTranslated: false,
+      timestampSource: 'exact',
+      durationSec: 120,
+      lastPositionSec: 0,
+      segmentCount: 2,
+      createdAt: '2026-12-26T00:00:00.000Z',
+      updatedAt: '2026-12-26T00:00:00.000Z',
+      coverTone: 'ochre',
+      segments: [
+        { id: 's1', startSec: 0, endSec: 60, text: 'Opening argument about engineering.' },
+        { id: 's2', startSec: 60, endSec: 120, text: 'Closing verification practices.' },
+      ],
+    });
+
+    // Without LLM configured -> 400 LLM_NOT_CONFIGURED
+    const unconfiguredRes = await startSummarizeJob({
+      videoId: 'vid-sum-test',
+      store,
+      jobManager,
+    });
+    expect(unconfiguredRes.status).toBe(400);
+    const unconfiguredBody = (await unconfiguredRes.json()) as { code?: string };
+    expect(unconfiguredBody.code).toBe('LLM_NOT_CONFIGURED');
+
+    store.saveLlmConfig({
+      preset: 'deepseek',
+      baseUrl: 'https://api.deepseek.com/v1',
+      apiKey: 'sk-test-key-1234',
+      model: 'deepseek-chat',
+    });
+
+    // Run job with regenerateChapters=true so native chapters get backed up and replaced by AI chapters
+    const jobRes = await startSummarizeJob({
+      videoId: 'vid-sum-test',
+      regenerateChapters: true,
+      store,
+      jobManager,
+      summarizeFn: async () => ({
+        chaptersSource: 'ai',
+        chapters: [
+          { startSec: 0, endSec: 60, title: '工程论点引入' },
+          { startSec: 60, endSec: 120, title: '自动化验证实践' },
+        ],
+        aiSummary: {
+          tldr: '以工程约束与自动化验证守住代码质量。',
+          overview: '概要',
+          highlights: [{ startSec: 60, title: '验证闭环', detail: '投入验证以建立信任' }],
+          chapterDigests: [
+            { startSec: 0, endSec: 60, title: '工程论点引入', summary: '提出核心论点' },
+            { startSec: 60, endSec: 120, title: '自动化验证实践', summary: '展示验证方案' },
+          ],
+          takeaways: ['先建约束再扩自动化'],
+          chaptersSource: 'ai',
+          model: 'deepseek-chat',
+          generatedAt: '2026-12-26T12:00:00.000Z',
+        },
+      }),
+    });
+    expect(jobRes.status).toBe(202);
+    const { job } = (await jobRes.json()) as { job: { id: string } };
+    for (let i = 0; i < 20 && jobManager.getJob(job.id)?.status !== 'completed'; i += 1) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    expect(jobManager.getJob(job.id)?.status).toBe('completed');
+
+    // Summary persisted in summary.json while index.json stays lean
+    expect(existsSync(join(dir, 'library', 'vid-sum-test', 'summary.json'))).toBe(true);
+    expect(existsSync(join(dir, 'library', 'vid-sum-test', 'native-chapters.json'))).toBe(true);
+    const loaded = store.getVideo('vid-sum-test')!;
+    expect(loaded.isSummarized).toBe(true);
+    expect(loaded.chaptersSource).toBe('ai');
+    expect(loaded.chapters?.map((c) => c.title)).toEqual(['工程论点引入', '自动化验证实践']);
+    expect(loaded.nativeChapters?.map((c) => c.title)).toEqual(['Original Part 1', 'Original Part 2']);
+    expect(store.listVideos()[0].isSummarized).toBe(true);
+    expect((store.listVideos()[0] as unknown as Record<string, unknown>).aiSummary).toBeUndefined();
+
+    // Repeat call without force returns instant cached 200
+    const cachedRes = await startSummarizeJob({
+      videoId: 'vid-sum-test',
+      store,
+      jobManager,
+    });
+    expect(cachedRes.status).toBe(200);
+    const cachedBody = (await cachedRes.json()) as { alreadySummarized?: boolean };
+    expect(cachedBody.alreadySummarized).toBe(true);
+
+    // Restore native chapters cleanly
+    const restored = store.restoreNativeChapters('vid-sum-test')!;
+    expect(restored.chaptersSource).toBe('native');
+    expect(restored.chapters?.map((c) => c.title)).toEqual(['Original Part 1', 'Original Part 2']);
+    expect(existsSync(join(dir, 'library', 'vid-sum-test', 'native-chapters.json'))).toBe(false);
+
+    // DEMO_MODE write guard blocks POST /api/videos/[id]/summarize with 403 DEMO_MODE_READONLY
+    const prevDemo = process.env.DEMO_MODE;
+    process.env.DEMO_MODE = 'true';
+    try {
+      const demoBlocked = await summarizeRoute(
+        new Request('http://localhost/api/videos/demo-llm-explained/summarize', {
+          method: 'POST',
+          body: JSON.stringify({ force: true }),
+        }),
+        { params: Promise.resolve({ id: 'demo-llm-explained' }) },
+      );
+      expect(demoBlocked.status).toBe(403);
+      const blockedJson = (await demoBlocked.json()) as { code?: string };
+      expect(blockedJson.code).toBe('DEMO_MODE_READONLY');
+
+      // Bundled Demo videos all expose curated aiSummary in read-only mode
+      const demoStore = new LibraryStore(join(dir, 'nonexistent-demo'), { demoMode: true });
+      const demoList = demoStore.listVideos();
+      expect(demoList).toHaveLength(3);
+      for (const item of demoList) {
+        expect(item.isSummarized).toBe(true);
+        const detail = demoStore.getVideo(item.id);
+        expect(detail?.aiSummary?.tldr.length).toBeGreaterThan(10);
+        expect(detail?.aiSummary?.highlights.length).toBeGreaterThanOrEqual(4);
+        expect(detail?.aiSummary?.chapterDigests.length).toBe(detail?.chapters?.length);
+      }
+    } finally {
+      if (prevDemo === undefined) {
+        delete process.env.DEMO_MODE;
+      } else {
+        process.env.DEMO_MODE = prevDemo;
+      }
+    }
+  });
+
+  it('extracts accurate ECONNRESET diagnostics headline, syncs lowercase proxy env vars, and picks best YouTube subtitle track', () => {
+    let caught: unknown = null;
+    try {
+      buildSegmentsFromSummarizeJson(
+        {
+          extracted: {
+            url: 'https://www.youtube.com/watch?v=IW2y0X79nng',
+            content: '',
+            diagnostics: {
+              strategy: 'html',
+              markdown: {
+                notes: 'skipped (url fallback: fetch failed: read ECONNRESET)',
+              },
+              firecrawl: {
+                notes: 'skipped (url-only fallback: fetch failed: read ECONNRESET)',
+              },
+            },
+          },
+        },
+        0,
+        {
+          inputLabel: 'https://www.youtube.com/watch?v=IW2y0X79nng',
+          proxyUrl: 'http://127.0.0.1:7890',
+        },
+      );
+    } catch (err) {
+      caught = err;
+    }
+
+    expect(caught).toBeInstanceOf(ExtractionError);
+    expect((caught as ExtractionError).code).toBe('NETWORK_ERROR');
+    expect((caught as Error).message).toContain(
+      '提取失败：无法访问视频链接（fetch failed: read ECONNRESET）',
+    );
+    expect((caught as Error).message).not.toContain('（ed）');
+
+    const proxyEnv = buildSummarizeEnv(null, 'http://127.0.0.1:7890', {
+      https_proxy: 'http://stale:9999',
+    });
+    expect(proxyEnv.HTTPS_PROXY).toBe('http://127.0.0.1:7890');
+    expect(proxyEnv.https_proxy).toBe('http://127.0.0.1:7890');
+    expect(proxyEnv.HTTP_PROXY).toBe('http://127.0.0.1:7890');
+    expect(proxyEnv.http_proxy).toBe('http://127.0.0.1:7890');
+    expect(proxyEnv.NODE_USE_ENV_PROXY).toBe('1');
+
+    expect(
+      pickBestYouTubeSubtitleLang(
+        [],
+        ['ab', 'ar-orig', 'en-orig', 'zh-Hans'],
+        '央视财经专访埃隆·马斯克完整回顾',
+        'en-US',
+      ),
+    ).toEqual({ lang: 'en-orig', isAuto: true });
+
+    expect(
+      pickBestYouTubeSubtitleLang(
+        [],
+        ['ab', 'ar-orig', 'en-orig', 'zh-Hans'],
+        '央视财经专访埃隆·马斯克完整回顾',
+      ),
+    ).toEqual({ lang: 'en-orig', isAuto: true });
+
+    expect(
+      pickBestYouTubeSubtitleLang(
+        ['live_chat', 'en', 'zh-Hans'],
+        ['en-orig'],
+        '央视财经专访埃隆·马斯克',
+      ),
+    ).toEqual({ lang: 'zh-Hans', isAuto: false });
   });
 });

@@ -237,5 +237,103 @@
       "text": "So as machines continue learning to investigate, negotiate and communicate, we must also consider how to teach them to teach each other to operate ethically.",
       "translatedText": "因此，在机器继续学习调查、谈判和沟通的同时，我们也必须考虑如何教它们彼此如何合乎道德地操作。"
     }
-  ]
+  ],
+  "isSummarized": true,
+  "chaptersSource": "native",
+  "aiSummary": {
+    "tldr": "机器学习之所以连设计者都难以逐行看透，是因为它依托无监督、监督与强化学习三大范式从数据与反馈中自主提炼规则，并可通过神经网络组合成复杂智能系统。",
+    "overview": "这支 5 分钟的 TED-Ed 科普以“医院分析数千份患者病历”为统一案例，清晰对比了机器学习的三种基础范式：无需人工标注即可发现隐藏聚类的无监督学习、依赖医生标注与持续调参的监督学习，以及通过阶段性疗效反馈动态优化治疗方案的强化学习；最后说明三者如何协同工作、人工神经网络的强大能力，以及算法黑盒化带来的透明度与伦理挑战。",
+    "keywords": [
+      "机器学习",
+      "无监督学习",
+      "监督学习",
+      "强化学习",
+      "神经网络",
+      "AI 伦理"
+    ],
+    "highlights": [
+      {
+        "startSec": 20,
+        "title": "AI 为何连设计它的科学家也未必完全看懂",
+        "detail": "现代 AI 不是按人工写死的固定逻辑运行，而是通过自主学习从数据中提炼出一套独特规则与策略，因而决策路径往往不可直读。"
+      },
+      {
+        "startSec": 65,
+        "title": "无监督学习：无人指导的全局模式发现",
+        "detail": "直接扫描海量患者档案，无需人工标签即可自动聚类出相似症状群体或潜在药物副作用规律，适合探索未知结构。"
+      },
+      {
+        "startSec": 89,
+        "title": "监督学习：依赖标注样本与专家校准的精准诊断",
+        "detail": "将健康与确诊两组标注数据输入程序提取判别特征，再由医生复核诊断准确率、科学家据此持续调整参数，适合明确目标的分类预测。"
+      },
+      {
+        "startSec": 148,
+        "title": "强化学习：靠持续反馈动态迭代最佳方案",
+        "detail": "面对分阶段实施且因人而异的治疗方案，算法根据药物剂量与疗效反馈不断试错更新，为每位患者定制并演化最优策略。"
+      },
+      {
+        "startSec": 194,
+        "title": "三种范式并无高低之分，协同组合才释放真正威力",
+        "detail": "无监督学习发现的患者分群可输送给监督学习提升诊断，同时由多个强化学习程序模拟预演不同疗法的长期反馈。"
+      },
+      {
+        "startSec": 227,
+        "title": "神经网络越自主，透明度与道德治理就越紧迫",
+        "detail": "模拟大脑数百万神经元连接的人工神经网络擅长图像、语音与翻译，但自治程度越高越难追溯决策原因，可解释性与伦理规范刻不容缓。"
+      }
+    ],
+    "takeaways": [
+      "选择机器学习方法的核心标准是任务形态与人工标注成本：找规律用无监督、做精准判别用监督、做序贯动态决策用强化学习。",
+      "现实中的高阶 AI 系统往往不是单一范式，而是将多种学习模型串联协作，互为输入与监督。",
+      "随着神经网络深度介入医疗、交通等高风险场景，提升算法透明度与确立伦理准则与提升准确率同样重要。"
+    ],
+    "chapterDigests": [
+      {
+        "startSec": 0,
+        "endSec": 37,
+        "title": "The enigma of machine learning",
+        "summary": "指出 AI 已广泛赋能医疗、航空与交通，却因自主生成规则而呈现出连设计者都难以直观解释的“自学之谜”。"
+      },
+      {
+        "startSec": 37,
+        "endSec": 64,
+        "title": "Types of machine learning",
+        "summary": "总览自学程序赖以运转的三大基石——无监督学习、监督学习与强化学习，并引入医院患者数据作为贯穿案例。"
+      },
+      {
+        "startSec": 64,
+        "endSec": 88,
+        "title": "Unsupervised learning",
+        "summary": "解释无监督学习如何在零人工指导下分析全体病历，自动发掘患者群体相似性与隐含副作用模式。"
+      },
+      {
+        "startSec": 88,
+        "endSec": 147,
+        "title": "Supervised learning",
+        "summary": "演示医生如何通过健康与患病双组标注样本训练疾病诊断模型，并由专家复核持续调参提升准确率。"
+      },
+      {
+        "startSec": 147,
+        "endSec": 183,
+        "title": "Reinforcement learning",
+        "summary": "说明强化学习如何基于阶段性用药反馈不断迭代，为每位患者动态定制并更新最佳治疗方案。"
+      },
+      {
+        "startSec": 183,
+        "endSec": 226,
+        "title": "Combining AI approaches",
+        "summary": "强调三种方法各有适用边界，将无监督聚类、监督诊断与多路强化模拟串联组合可构建更复杂的 AI 系统。"
+      },
+      {
+        "startSec": 226,
+        "endSec": 297,
+        "title": "AI challenges and the future",
+        "summary": "介绍人工神经网络在视觉与语言上的突破，同时警示高度自主算法带来的黑盒透明度、安全与伦理治理挑战。"
+      }
+    ],
+    "chaptersSource": "native",
+    "model": "SummarizeIt Curated",
+    "generatedAt": "2026-12-26T12:00:00.000Z"
+  }
 }

@@ -10,10 +10,13 @@ import {
 } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import type {
+  ChapterSource,
   LlmConfigInput,
   LlmConfigPublic,
   LlmPreset,
   TranscriptSegment,
+  VideoAiSummary,
+  VideoChapter,
   VideoDetail,
   VideoSummary,
 } from '@summarizeit/shared';
@@ -173,9 +176,18 @@ export class LibraryStore {
       join(dir, 'transcript.json'),
     );
     if (!meta || !transcript) return null;
+    const aiSummary = readJsonSafe<VideoAiSummary>(join(dir, 'summary.json'));
+    const nativeChapters = readJsonSafe<VideoChapter[]>(
+      join(dir, 'native-chapters.json'),
+    );
     return {
       ...meta,
+      isSummarized: Boolean(aiSummary ?? meta.isSummarized),
       segments: transcript.segments,
+      ...(Array.isArray(nativeChapters) && nativeChapters.length > 0
+        ? { nativeChapters }
+        : {}),
+      ...(aiSummary ? { aiSummary } : {}),
     };
   }
 
@@ -196,6 +208,7 @@ export class LibraryStore {
         createdAt: demo.createdAt || now,
         updatedAt: demo.updatedAt || now,
         segments: demo.segments.map((s) => ({ ...s })),
+        ...(demo.aiSummary ? { aiSummary: { ...demo.aiSummary } } : {}),
       });
     }
     return this.listVideos();
@@ -209,7 +222,7 @@ export class LibraryStore {
     const translatedCount = detail.segments.filter((s) =>
       Boolean(s.translatedText?.trim()),
     ).length;
-    const { segments, ...rawSummary } = detail;
+    const { segments, aiSummary, nativeChapters, ...rawSummary } = detail;
     const summary: VideoSummary = {
       ...rawSummary,
       segmentCount: segments.length,
@@ -217,14 +230,34 @@ export class LibraryStore {
       isTranslated:
         rawSummary.isTranslated ||
         (segments.length > 0 && translatedCount === segments.length),
+      isSummarized: Boolean(aiSummary),
     };
     atomicWriteJson(join(dir, 'meta.json'), summary);
     atomicWriteJson(join(dir, 'transcript.json'), { segments });
 
+    const summaryPath = join(dir, 'summary.json');
+    if (aiSummary) {
+      atomicWriteJson(summaryPath, aiSummary);
+    } else if (existsSync(summaryPath)) {
+      rmSync(summaryPath, { force: true });
+    }
+
+    const nativeChaptersPath = join(dir, 'native-chapters.json');
+    if (nativeChapters && nativeChapters.length > 0) {
+      atomicWriteJson(nativeChaptersPath, nativeChapters);
+    } else if (existsSync(nativeChaptersPath)) {
+      rmSync(nativeChaptersPath, { force: true });
+    }
+
     const index = this.readIndex().filter((item) => item.id !== summary.id);
     index.unshift(summary);
     this.writeIndex(index);
-    return { ...summary, segments };
+    return {
+      ...summary,
+      segments,
+      ...(nativeChapters && nativeChapters.length > 0 ? { nativeChapters } : {}),
+      ...(aiSummary ? { aiSummary } : {}),
+    };
   }
 
   updateProgress(id: string, positionSec: number): VideoSummary | null {
@@ -276,6 +309,66 @@ export class LibraryStore {
       translatedCount,
       updatedAt: new Date().toISOString(),
       segments: updatedSegments,
+    };
+
+    return this.saveVideo(updatedDetail);
+  }
+
+  updateAiSummary(
+    id: string,
+    payload: {
+      aiSummary: VideoAiSummary;
+      chapters: VideoChapter[];
+      chaptersSource: ChapterSource;
+    },
+  ): VideoDetail | null {
+    const detail = this.getVideo(id);
+    if (!detail) return null;
+
+    let preservedNative = detail.nativeChapters;
+    if (
+      payload.chaptersSource === 'ai' &&
+      (!preservedNative || preservedNative.length === 0) &&
+      detail.chapters &&
+      detail.chapters.length > 0 &&
+      detail.chaptersSource !== 'ai'
+    ) {
+      preservedNative = detail.chapters.map((c) => ({ ...c }));
+    }
+
+    const updatedDetail: VideoDetail = {
+      ...detail,
+      chapters: payload.chapters.length > 0 ? payload.chapters : detail.chapters,
+      chaptersSource:
+        payload.chapters.length > 0 ? payload.chaptersSource : detail.chaptersSource,
+      nativeChapters: preservedNative,
+      aiSummary: payload.aiSummary,
+      isSummarized: true,
+      updatedAt: new Date().toISOString(),
+    };
+
+    return this.saveVideo(updatedDetail);
+  }
+
+  restoreNativeChapters(id: string): VideoDetail | null {
+    const detail = this.getVideo(id);
+    if (!detail || !detail.nativeChapters || detail.nativeChapters.length === 0) {
+      return null;
+    }
+
+    const restored = detail.nativeChapters.map((c) => ({ ...c }));
+    const updatedDetail: VideoDetail = {
+      ...detail,
+      chapters: restored,
+      chaptersSource: 'native',
+      nativeChapters: undefined,
+      aiSummary: detail.aiSummary
+        ? {
+            ...detail.aiSummary,
+            chaptersSource: 'native',
+          }
+        : undefined,
+      updatedAt: new Date().toISOString(),
     };
 
     return this.saveVideo(updatedDetail);

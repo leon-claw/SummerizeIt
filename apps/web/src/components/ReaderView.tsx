@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   findSegmentIndexAtTime,
+  type SummarizeVideoRequest,
   type TranscriptLangMode,
   type VideoDetail,
 } from '@summarizeit/shared';
 import { updateVideoProgress } from '../api/client';
 import {
   TranscriptPane,
+  type ReaderRightTab,
   type SyncOrigin,
   type TranscriptPaneHandle,
 } from './TranscriptPane';
@@ -28,9 +30,17 @@ interface ReaderViewProps {
   translatedCount: number;
   totalCount: number;
   translationError: string | null;
+  isSummarizing: boolean;
+  summarizeStageLabel: string;
+  summarizeProgress: number;
+  summarizeError: string | null;
   onChangeLangMode: (mode: TranscriptLangMode) => void;
   onCancelTranslation: () => void;
   onDismissTranslationError: () => void;
+  onTriggerSummarize: (options?: SummarizeVideoRequest) => void;
+  onCancelSummarize: () => void;
+  onDismissSummarizeError: () => void;
+  onRestoreNativeChapters: () => void;
 }
 
 export function ReaderView({
@@ -43,14 +53,23 @@ export function ReaderView({
   translatedCount,
   totalCount,
   translationError,
+  isSummarizing,
+  summarizeStageLabel,
+  summarizeProgress,
+  summarizeError,
   onChangeLangMode,
   onCancelTranslation,
   onDismissTranslationError,
+  onTriggerSummarize,
+  onCancelSummarize,
+  onDismissSummarizeError,
+  onRestoreNativeChapters,
 }: ReaderViewProps) {
   const containerRef = useRef<HTMLElement>(null);
   const playerRef = useRef<VideoPlayerHandle>(null);
   const transcriptRef = useRef<TranscriptPaneHandle>(null);
 
+  const [activeTab, setActiveTab] = useState<ReaderRightTab>('transcript');
   const [currentTime, setCurrentTime] = useState(initialSeekSec);
   const [isPlaying, setIsPlaying] = useState(false);
   const [lastOrigin, setLastOrigin] = useState<SyncOrigin>('init');
@@ -183,7 +202,8 @@ export function ReaderView({
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        transcriptRef.current?.focusSearch();
+        setActiveTab('transcript');
+        window.requestAnimationFrame(() => transcriptRef.current?.focusSearch());
         return;
       }
 
@@ -191,7 +211,8 @@ export function ReaderView({
 
       if (e.key === '/') {
         e.preventDefault();
-        transcriptRef.current?.focusSearch();
+        setActiveTab('transcript');
+        window.requestAnimationFrame(() => transcriptRef.current?.focusSearch());
         return;
       }
       if (e.code === 'Space') {
@@ -284,13 +305,34 @@ export function ReaderView({
   const handleSelectChapter = useCallback(
     (startSec: number) => {
       handleSeekFromClick(startSec);
-      const targetIdx = findSegmentIndexAtTime(video.segments, startSec);
+      if (activeTab === 'transcript') {
+        const targetIdx = findSegmentIndexAtTime(video.segments, startSec);
+        if (targetIdx >= 0) {
+          transcriptRef.current?.scrollToSegment(targetIdx, 'smooth');
+        }
+      }
+    },
+    [handleSeekFromClick, activeTab, video.segments],
+  );
+
+  const handleJumpToTranscriptTime = useCallback(
+    (timeSec: number) => {
+      handleSeekFromClick(timeSec);
+      setActiveTab('transcript');
+      const targetIdx = findSegmentIndexAtTime(video.segments, timeSec);
       if (targetIdx >= 0) {
-        transcriptRef.current?.scrollToSegment(targetIdx, 'smooth');
+        window.requestAnimationFrame(() => {
+          transcriptRef.current?.scrollToSegment(targetIdx, 'smooth');
+        });
       }
     },
     [handleSeekFromClick, video.segments],
   );
+
+  const handleAutoGenerateChapters = useCallback(() => {
+    setActiveTab('summary');
+    onTriggerSummarize({ force: true, regenerateChapters: true });
+  }, [onTriggerSummarize]);
 
   return (
     <main
@@ -302,6 +344,8 @@ export function ReaderView({
       <VideoPlayer
         ref={playerRef}
         video={video}
+        demoMode={demoMode}
+        isSummarizing={isSummarizing}
         currentTime={currentTime}
         initialSeekSec={initialSeekSec}
         isPlaying={isPlaying}
@@ -311,6 +355,7 @@ export function ReaderView({
         onTimeUpdate={handlePlayerTimeUpdate}
         onPlayingChange={handlePlayingChange}
         onSelectChapter={handleSelectChapter}
+        onAutoGenerateChapters={handleAutoGenerateChapters}
       />
 
       {/* Draggable editorial hairline divider on desktop */}
@@ -336,19 +381,33 @@ export function ReaderView({
       <TranscriptPane
         ref={transcriptRef}
         video={video}
+        demoMode={demoMode}
+        activeTab={activeTab}
+        onChangeTab={setActiveTab}
+        currentTime={currentTime}
         langMode={langMode}
         isTranslating={isTranslating}
         translationProgress={translationProgress}
         translatedCount={translatedCount}
         totalCount={totalCount}
         translationError={translationError}
+        isSummarizing={isSummarizing}
+        summarizeStageLabel={summarizeStageLabel}
+        summarizeProgress={summarizeProgress}
+        summarizeError={summarizeError}
         activeIndex={activeIndex}
         lastOrigin={lastOrigin}
         isPlaying={isPlaying}
         onChangeLangMode={onChangeLangMode}
         onCancelTranslation={onCancelTranslation}
         onDismissTranslationError={onDismissTranslationError}
+        onTriggerSummarize={onTriggerSummarize}
+        onCancelSummarize={onCancelSummarize}
+        onDismissSummarizeError={onDismissSummarizeError}
+        onRestoreNativeChapters={onRestoreNativeChapters}
         onSeekFromClick={handleSeekFromClick}
+        onSeekToTime={handleSeekFromClick}
+        onJumpToTranscriptTime={handleJumpToTranscriptTime}
       />
     </main>
   );

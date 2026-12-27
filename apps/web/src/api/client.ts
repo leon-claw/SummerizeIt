@@ -3,14 +3,16 @@ import type {
   JobSnapshot,
   LlmConfigInput,
   LlmConfigPublic,
+  SummarizeVideoRequest,
   VideoDetail,
   VideoSummary,
 } from '@summarizeit/shared';
 
 const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH ?? '').replace(/\/+$/, '');
 
-function withBasePath(path: string): string {
+export function withBasePath(path: string): string {
   if (!BASE_PATH || !path.startsWith('/')) return path;
+  if (path === BASE_PATH || path.startsWith(`${BASE_PATH}/`)) return path;
   return `${BASE_PATH}${path}`;
 }
 
@@ -243,6 +245,44 @@ export async function downloadAsrModel(
     throw new ApiError('创建模型下载任务失败', 500);
   }
   return { alreadyInstalled: false, job: res.job };
+}
+
+export async function triggerSummarize(
+  id: string,
+  options: SummarizeVideoRequest = {},
+): Promise<
+  | { alreadySummarized: true; video: VideoDetail }
+  | { alreadySummarized: false; job: JobSnapshot }
+> {
+  const res = await requestJson<{
+    alreadySummarized?: boolean;
+    video?: VideoDetail;
+    job?: JobSnapshot;
+  }>(`/api/videos/${encodeURIComponent(id)}/summarize`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(options),
+  });
+
+  if (res.alreadySummarized && res.video) {
+    return { alreadySummarized: true, video: res.video };
+  }
+  if (!res.job) {
+    throw new ApiError('AI 精读任务创建失败', 500);
+  }
+  return { alreadySummarized: false, job: res.job };
+}
+
+export async function restoreNativeChapters(id: string): Promise<VideoDetail> {
+  const res = await requestJson<{ video: VideoDetail }>(
+    `/api/videos/${encodeURIComponent(id)}/summarize`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'restore-native-chapters' }),
+    },
+  );
+  return res.video;
 }
 
 export async function seedDemoVideos(): Promise<VideoSummary[]> {

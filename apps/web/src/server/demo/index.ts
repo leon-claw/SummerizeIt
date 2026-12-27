@@ -10,10 +10,13 @@ export const DEMO_VIDEOS: VideoDetail[] = [
 ];
 
 export function getDemoVideoSummaries(): VideoSummary[] {
-  return DEMO_VIDEOS.map(({ segments: _segments, ...summary }) => ({
-    ...summary,
-    chapters: summary.chapters ? summary.chapters.map((c) => ({ ...c })) : undefined,
-  }));
+  return DEMO_VIDEOS.map(
+    ({ segments: _segments, aiSummary, nativeChapters: _native, ...summary }) => ({
+      ...summary,
+      isSummarized: Boolean(aiSummary ?? summary.isSummarized),
+      chapters: summary.chapters ? summary.chapters.map((c) => ({ ...c })) : undefined,
+    }),
+  );
 }
 
 export function getDemoVideoById(id: string): VideoDetail | null {
@@ -21,7 +24,21 @@ export function getDemoVideoById(id: string): VideoDetail | null {
   if (!match) return null;
   return {
     ...match,
+    isSummarized: Boolean(match.aiSummary ?? match.isSummarized),
     chapters: match.chapters ? match.chapters.map((c) => ({ ...c })) : undefined,
     segments: match.segments.map((s) => ({ ...s })),
+    ...(match.aiSummary
+      ? {
+          aiSummary: {
+            ...match.aiSummary,
+            highlights: match.aiSummary.highlights.map((h) => ({ ...h })),
+            takeaways: [...match.aiSummary.takeaways],
+            ...(match.aiSummary.keywords
+              ? { keywords: [...match.aiSummary.keywords] }
+              : {}),
+            chapterDigests: match.aiSummary.chapterDigests.map((c) => ({ ...c })),
+          },
+        }
+      : {}),
   };
 }

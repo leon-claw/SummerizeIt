@@ -13,6 +13,7 @@ import {
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { formatTime, type JobErrorCode, type JobSnapshot, type VideoSummary } from '@summarizeit/shared';
+import { withBasePath } from '../api/client';
 import { formatRelativeTime } from '../utils/formatRelativeTime';
 import { ImportBar } from './ImportBar';
 import { REPO_GITHUB_URL } from './TopBar';
@@ -60,6 +61,9 @@ function VideoCoverThumbnail({ video }: { video: VideoSummary }) {
       : 0;
 
   const showImg = Boolean(video.thumbnailUrl) && !imgFailed;
+  const resolvedThumbUrl = video.thumbnailUrl
+    ? withBasePath(video.thumbnailUrl)
+    : undefined;
 
   return (
     <div
@@ -68,7 +72,7 @@ function VideoCoverThumbnail({ video }: { video: VideoSummary }) {
     >
       {showImg ? (
         <img
-          src={video.thumbnailUrl}
+          src={resolvedThumbUrl}
           alt=""
           loading="lazy"
           onError={() => setImgFailed(true)}
@@ -192,7 +196,7 @@ export function LibraryView({
               在线精读演示
             </h2>
             <p className="text-[13px] leading-relaxed text-[#645E55]">
-              下方内置已完成提取与中英双语翻译的精选视频，可直接体验章节定位、点击同步、双语切换、搜索与导出；本地自部署可解锁任意 YouTube / B站与纯视频离线语音识别。
+              下方内置已完成提取、中英双语翻译与 AI 精读总结的精选视频，可直接体验精读导读、章节定位、点击同步、双语切换、搜索与导出；本地自部署可解锁任意 YouTube / B站与纯视频离线语音识别。
             </p>
           </div>
           <a
@@ -391,6 +395,12 @@ export function LibraryView({
                             <span className="inline-flex items-center gap-0.5 rounded bg-[#F5EEDB] px-1.5 py-0.5 text-[10.5px] font-medium text-[#A65D37]">
                               <Languages className="h-3 w-3" />
                               <span>中</span>
+                            </span>
+                          )}
+                          {video.isSummarized && (
+                            <span className="inline-flex items-center gap-0.5 rounded bg-[#F7EBE4] px-1.5 py-0.5 text-[10.5px] font-medium text-[#A65D37]">
+                              <Sparkles className="h-3 w-3" />
+                              <span>精读</span>
                             </span>
                           )}
                         </div>

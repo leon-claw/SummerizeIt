@@ -8,9 +8,18 @@ const TIMED_LINE_RE = /^\[?((?:\d{1,2}:)?\d{1,2}:\d{2}(?:\.\d{1,3})?)\]?\s+(.+)$
 
 const SENTENCE_END_RE = /[.!?。！？]["”’')\]]*$/;
 
-function stripSubtitleMarkup(text: string): string {
+function decodeHtmlEntities(text: string): string {
   return text
-    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'");
+}
+
+function stripSubtitleMarkup(text: string): string {
+  return decodeHtmlEntities(text.replace(/<[^>]+>/g, ''))
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -179,6 +188,7 @@ export function mergeSegmentsIntoParagraphs(
 export function parseWebVttOrSrt(raw: string): TranscriptSegment[] {
   const lines = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
   const segments: TranscriptSegment[] = [];
+  let prevRawLines: string[] = [];
 
   let i = 0;
   while (i < lines.length) {
@@ -193,32 +203,71 @@ export function parseWebVttOrSrt(raw: string): TranscriptSegment[] {
     const endSec = parseTimestampToSeconds(match[2]);
     i += 1;
 
-    const textLines: string[] = [];
+    const rawCueLines: string[] = [];
     while (i < lines.length && lines[i].trim() !== '') {
-      textLines.push(lines[i].trim());
+      const cleanedLine = stripSubtitleMarkup(lines[i]);
+      if (cleanedLine) {
+        rawCueLines.push(cleanedLine);
+      }
       i += 1;
     }
 
-    const cleanedText = stripSubtitleMarkup(textLines.join(' '));
-    if (cleanedText && startSec !== null) {
-      const safeEnd =
-        endSec !== null && endSec > startSec ? endSec : startSec + 4;
-      const prev = segments[segments.length - 1];
-      if (
-        prev &&
-        prev.text === cleanedText &&
-        Math.abs(prev.endSec - startSec) < 1.5
-      ) {
-        prev.endSec = Math.max(prev.endSec, safeEnd);
-      } else {
-        segments.push({
-          id: `seg-${segments.length + 1}`,
-          startSec: Number(startSec.toFixed(2)),
-          endSec: Number(safeEnd.toFixed(2)),
-          text: cleanedText,
-        });
+    if (rawCueLines.length === 0 || startSec === null) {
+      continue;
+    }
+
+    const safeEnd =
+      endSec !== null && endSec > startSec ? endSec : startSec + 4;
+    const cueDuration = safeEnd - startSec;
+
+    // Deduplicate YouTube rolling auto-caption overlap (where cue N+1 repeats cue N's bottom line on top)
+    let novelLines = rawCueLines;
+    if (prevRawLines.length > 0) {
+      const prevSet = new Set(prevRawLines);
+      const filtered = rawCueLines.filter((l) => !prevSet.has(l));
+      if (filtered.length === 0) {
+        // Pure rollover snapshot cue (e.g. YouTube 10ms transition cue): extend previous cue's endSec only
+        const prev = segments[segments.length - 1];
+        if (prev && Math.abs(prev.endSec - startSec) < 1.5) {
+          prev.endSec = Math.max(prev.endSec, Number(safeEnd.toFixed(2)));
+        }
+        prevRawLines = rawCueLines;
+        continue;
+      }
+      novelLines = filtered;
+    }
+
+    prevRawLines = rawCueLines;
+    const cleanedText = joinSegmentTexts(novelLines);
+    if (!cleanedText) continue;
+
+    // Ignore ultra-short (<40ms) transition artifacts unless it's genuinely new non-empty text
+    const prev = segments[segments.length - 1];
+    if (prev && Math.abs(prev.endSec - startSec) < 1.5) {
+      if (prev.text === cleanedText) {
+        prev.endSec = Math.max(prev.endSec, Number(safeEnd.toFixed(2)));
+        continue;
+      }
+      if (cleanedText.startsWith(prev.text) && cleanedText.length > prev.text.length) {
+        const suffix = cleanedText.slice(prev.text.length).trim();
+        if (suffix) {
+          prev.text = joinSegmentTexts([prev.text, suffix]);
+          prev.endSec = Math.max(prev.endSec, Number(safeEnd.toFixed(2)));
+          continue;
+        }
+      }
+      if (cueDuration <= 0.05 && prev.text.includes(cleanedText)) {
+        prev.endSec = Math.max(prev.endSec, Number(safeEnd.toFixed(2)));
+        continue;
       }
     }
+
+    segments.push({
+      id: `seg-${segments.length + 1}`,
+      startSec: Number(startSec.toFixed(2)),
+      endSec: Number(safeEnd.toFixed(2)),
+      text: cleanedText,
+    });
   }
 
   return segments;
